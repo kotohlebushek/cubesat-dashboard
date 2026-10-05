@@ -3,9 +3,8 @@
 <head>
   <meta charset="utf-8">
   <title>CubeSat XXV — дашборд телеметрии</title>
-  {% if refresh_seconds %}
-  <meta http-equiv="refresh" content="{{ refresh_seconds }}">
-  {% endif %}
+  <!-- Обновление страницы целиком НЕ используется: UI перезагружается JS-ом
+       через /panels.html (см. static/dashboard.js). -->
   <link rel="stylesheet" href="/static/dashboard.css">
   <script src="/static/plotly.min.js" charset="utf-8"></script>
 </head>
@@ -16,7 +15,7 @@
     кадр 72 байта · AX.25 UI · тип 0x25 · архив SQLite (telemetry.db)
     {% if stats.last_time %} · последний приём: {{ stats.last_time }} UTC{% endif %}
   </div>
-  <form class="controls" method="get" action="/">
+  <form class="controls" method="get" action="/" id="filters">
     <label>Интервал:</label>
     <select name="minutes">
       {% for value, label in [(0,'Всё время'),(15,'15 минут'),(60,'1 час'),(240,'4 часа'),(1440,'24 часа')] %}
@@ -31,230 +30,52 @@
     </select>
     <button class="btn secondary" type="submit">Применить</button>
   </form>
+  <div class="controls">
+    <label>Автообновление:</label>
+    <select id="refresh-interval">
+      {% for value, label in [(0,'Выкл.'),(5,'5 сек'),(10,'10 сек'),(30,'30 сек'),(60,'1 мин')] %}
+      <option value="{{ value }}" {% if refresh_seconds == value %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <span id="refresh-status" class="refresh-status" title="Статус автообновления UI">●</span>
+  </div>
 </header>
 
 <main>
-  <!-- ═══════════ ROW: Overview (Stat panels) ═══════════ -->
-  <div class="row-title">Обзор · Stat panels</div>
-  <div class="grid cols-6">
-    <div class="panel stat">
-      <div class="value status-info">{{ stats.total }}</div>
-      <div class="label">Пакетов в выборке</div>
-    </div>
-    <div class="panel stat">
-      <div class="value status-ok">{{ stats.science_count }}</div>
-      <div class="label">Научных (XXV-01/02)</div>
-    </div>
-    <div class="panel stat">
-      <div class="value status-neutral">{{ stats.image_count }}</div>
-      <div class="label">Изображений (XXV-03)</div>
-    </div>
-    <div class="panel stat">
-      <div class="value {{ 'status-bad' if stats.overheat else 'status-ok' }}">{{ stats.overheat }}</div>
-      <div class="label">Алармов перегрева</div>
-    </div>
-    <div class="panel stat">
-      <div class="value {{ 'status-info' if stats.undercool else 'status-ok' }}">{{ stats.undercool }}</div>
-      <div class="label">Алармов переохлаждения</div>
-    </div>
-    <div class="panel stat">
-      <div class="value status-neutral" style="font-size:18px; padding-top:8px;">{{ stats.sources | join(', ') if stats.sources else '—' }}</div>
-      <div class="label">Источник (позывной)</div>
-    </div>
+  <div id="live-region" aria-live="polite">
+    {% include "_panels.html" %}
   </div>
 
-  <!-- ═══════════ ROW: Temperatures (Stat + Gauge) ═══════════ -->
-  <div class="row-title">Температуры · Stat &amp; Gauge по последнему пакету {{ stats.last_type or '' }}</div>
-  <div class="grid cols-4">
-    <div class="panel">
-      <h3>Температуры T1–T6, °C (thresholds: &lt;−10 / &lt;25 / &lt;40 / ≥40)</h3>
-      {% if stats.last_temps %}
-      <div class="grid cols-3" style="gap:6px;">
-        {% for t in stats.last_temps %}
-        <div class="stat">
-          <div class="value" style="font-size:22px; color:
-            {%- if t < -10 %}#5794f2{%- elif t < 25 %}#73bf69{%- elif t < 40 %}#ffa65c{%- else %}#f2495c{%- endif %};">
-            {{ '%+d' | format(t) }}</div>
-          <div class="label">T{{ loop.index }}</div>
-        </div>
-        {% endfor %}
-      </div>
-      {% else %}
-      <div class="empty">Нет научных пакетов в выборке</div>
-      {% endif %}
-    </div>
-    <div class="panel">
-      <h3>Сводка температур</h3>
-      <div class="grid cols-3" style="gap:6px;">
-        <div class="stat"><div class="value status-ok" style="font-size:24px;">{{ stats.avg_temp if stats.avg_temp is not none else '—' }}</div><div class="label">среднее °C</div></div>
-        <div class="stat"><div class="value status-warn" style="font-size:24px;">{{ stats.max_temp if stats.max_temp is not none else '—' }}</div><div class="label">макс °C</div></div>
-        <div class="stat"><div class="value status-info" style="font-size:24px;">{{ stats.min_temp if stats.min_temp is not none else '—' }}</div><div class="label">мин °C</div></div>
-      </div>
-      <div id="engine-gauge-slot"></div>
-    </div>
-    <div class="panel" style="grid-column: span 2;">
-      <h3>Gauge · состояние двигателя (смещение 28)</h3>
-      {{ charts.gauge | safe }}
-    </div>
-  </div>
-
-  <!-- ═══════════ ROW: Timeseries ═══════════ -->
-  <div class="row-title">Timeseries · динамика по времени приёма</div>
-  <div class="grid cols-2">
-    <div class="panel">
-      <h3>Температуры T1–T6</h3>
-      {{ charts.temps | safe }}
-    </div>
-    <div class="panel">
-      <h3>Пробы барабанов (10×2 байта на пакет)</h3>
-      {{ charts.drums | safe }}
-    </div>
-  </div>
-
-  <!-- ═══════════ ROW: Drum bars (last packet) + Image bargauge ═══════════ -->
-  <div class="row-title">Барабаны и сборка изображений · BarGauge</div>
-  <div class="grid cols-2">
-    <div class="panel">
-      <h3>Пробы последнего пакета по барабанам</h3>
-      {% if timeseries.latestDrums %}
-        {% for drum in timeseries.latestDrums %}
-        <div style="margin-bottom:10px;">
-          <div class="label" style="color:var(--text-dim); font-size:11px;">Барабан №{{ drum.drum_id }} (10 проб, макс {{ drum.samples | max }})</div>
-          <div class="mini-bars">
-            {% set peak = drum.samples | max or 1 %}
-            {% for sample in drum.samples %}
-            <div class="bar" title="проба #{{ loop.index }}: {{ sample }}"
-                 style="height: {{ (sample / peak * 100) | round(1) }}%;
-                        background: {% if loop.index % 2 %}#5794f2{% else %}#56a6c4{% endif %};"></div>
-            {% endfor %}
-          </div>
-        </div>
-        {% endfor %}
-      {% else %}
-      <div class="empty">Нет данных барабанов</div>
-      {% endif %}
-    </div>
-    <div class="panel">
-      <h3>Прогресс сборки изображений (уникальные фрагменты / всего)</h3>
-      {{ charts.images | safe }}
-      {% if images %}
-      <table class="legend-table">
-        {% for img in images %}
-        <tr>
-          <td>#{{ img.image_id }}</td>
-          <td>{{ img.received }}/{{ img.total }} фрагм.</td>
-          <td>{{ img.packets }} пак.</td>
-          <td>{% if img.complete %}<span class="badge" style="background:#73bf69;">СОБРАНО</span>
-              {% else %}<span class="badge" style="background:#ffcb57;">{{ img.percent }}%</span>{% endif %}</td>
-          <td style="color:var(--text-dim);">{% if img.missing %}нет №: {{ img.missing | join(', ') }}{% endif %}</td>
-        </tr>
-        {% endfor %}
-      </table>
-      {% endif %}
-    </div>
-  </div>
-
-  <!-- ═══════════ ROW: Packet log (Table panel) ═══════════ -->
-  <div class="row-title">Журнал пакетов · Table panel</div>
+  <!-- ═══════════ Приём нового кадра (форма статична — не перезагружается) ═══════════ -->
+  <div class="row-title">Приём нового кадра · decode → SQLite</div>
   <div class="panel">
-    {% if table_rows %}
-    <table class="log">
-      <thead>
-        <tr><th>ID</th><th>Время (UTC)</th><th>Тип</th><th>Источник</th><th>Назначение</th><th>Статус</th><th>Детали</th></tr>
-      </thead>
-      <tbody>
-        {% for row in table_rows %}
-        <tr id="packet-{{ row.id }}">
-          <td><a href="/?minutes={{ minutes }}&type={{ packet_type }}&packet={{ row.id }}">#{{ row.id }}</a></td>
-          <td>{{ row.time }}</td>
-          <td><b>{{ row.type }}</b></td>
-          <td>{{ row.source }}</td>
-          <td>{{ row.dest }}</td>
-          <td><span class="badge" style="background:{{ row.status_color }};">
-            {%- if 'перегрев' in row.detail %}ОПАСНО
-            {%- elif 'переохлаждение' in row.detail %}ХОЛОДНО
-            {%- elif row.type == 'XXV-03' %}ИЗОБР.
-            {%- else %}НОРМА {%- endif -%}
-          </span></td>
-          <td>{{ row.detail }}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-    {% else %}
-    <div class="empty">Архив пуст — передайте HEX-кадр в форме ниже или через decoder.py</div>
+    <h3>72-байтовый кадр в HEX-виде</h3>
+    {% if ingest_error %}
+    <div class="badge ingest-error" style="background:#f2495c; color:#fff; margin-bottom:8px; display:block; padding:6px 10px; border-radius:3px;">
+      Ошибка приёма: {{ ingest_error }}
+    </div>
     {% endif %}
-  </div>
-
-  <!-- ═══════════ ROW: Hexdump of selected packet ═══════════ -->
-  <div class="row-title">Hexdump · разбор кадра {% if selected %}№{{ selected.record_id }} ({{ selected.packet_type }}, {{ selected._time }} UTC){% endif %}</div>
-  <div class="grid cols-2">
-    <div class="panel">
-      <h3>72 байта с выделением полей спецификации XXV</h3>
-      {% if hexdump %}
-      <div class="hexdump">
-        {% set fields = hexdump.fields %}
-        {% for i in range(hexdump.bytes | length) %}
-          {% set ns = namespace(color=None) %}
-          {% for field in fields %}
-            {% if field.start <= i < field.end %}{% set ns.color = field.color %}{% endif %}
-          {% endfor %}
-          {% if i % 16 == 0 %}<div><span class="offset-label">{{ '%02X' | format(i) }}:</span>{% endif %}
-          <span class="byte" {% if ns.color %}style="background:{{ ns.color }}33; color:{{ ns.color }}; border:1px solid {{ ns.color }};"{% endif %} title="
-            {%- for field in fields %}{% if field.start <= i < field.end %}{{ field.label }}: {{ field.value }}{% endif %}{% endfor %}">{{ hexdump.bytes[i] }}</span>
-          {% if i % 16 == 15 or loop.last %}</div>{% endif %}
-        {% endfor %}
-      </div>
-      <table class="legend-table">
-        {% for field in fields %}
-        <tr>
-          <td class="off">[{{ field.offset }}]</td>
-          <td><span class="swatch" style="background:{{ field.color }};"></span></td>
-          <td>{{ field.label }}</td>
-          <td><b>{{ field.value }}</b></td>
-        </tr>
-        {% endfor %}
-      </table>
-      {% else %}
-      <div class="empty">Пакет не выбран</div>
-      {% endif %}
-    </div>
-
-    <div class="panel">
-      <h3>Приём нового кадра (decode → SQLite)</h3>
-      {% if ingest_error %}
-      <div class="badge" style="background:#f2495c; color:#fff; margin-bottom:8px; display:block; padding:6px 10px; border-radius:3px;">
-        Ошибка приёма: {{ ingest_error }}
-      </div>
-      {% endif %}
-      <form method="post" action="/ingest">
-        <textarea name="hex_code" rows="6" placeholder="0D 98 46 40 40 40 60 6E 90 D2 6C 84 6C 60 03 CF 25 01 … (72 байта)"
-                  style="width:100%; background:#111217; color:var(--text); border:1px solid var(--panel-border); border-radius:3px; padding:8px; font-family:monospace; font-size:12px;"></textarea>
-        <button class="btn" type="submit" style="margin-top:8px;">Декодировать и занести в архив</button>
-      </form>
-      {% if selected and selected.raw_hex %}
-      <div style="margin-top:14px;">
-        <h3>Поля заголовка выбранного пакета</h3>
-        <table class="legend-table">
-          <tr><td class="off">AX.25 dest</td><td><b>{{ selected.destination }}</b> (SSID {{ selected.destination_ssid }})</td></tr>
-          <tr><td class="off">AX.25 src</td><td><b>{{ selected.source }}</b> (SSID {{ selected.source_ssid }})</td></tr>
-          <tr><td class="off">Control/PID</td><td>0x{{ '%02X' | format(selected.control) }} / 0x{{ '%02X' | format(selected.pid) }}</td></tr>
-          {% if selected.dataset_id is defined %}
-          <tr><td class="off">Dataset</td><td>#{{ selected.dataset_id }}, пакет {{ selected.packet_num }}/{{ selected.packet_total }}</td></tr>
-          {% endif %}
-          {% if selected.image_id is defined %}
-          <tr><td class="off">Image</td><td>#{{ selected.image_id }}, фрагмент {{ selected.fragment_num }}/{{ selected.fragment_total }}</td></tr>
-          {% endif %}
-        </table>
-      </div>
-      {% endif %}
-    </div>
+    <form method="post" action="/ingest" id="ingest-form">
+      <textarea name="hex_code" rows="6" placeholder="0D 98 46 40 40 40 60 6E 90 D2 6C 84 6C 60 03 CF 25 01 … (72 байта)"
+                style="width:100%; background:#111217; color:var(--text); border:1px solid var(--panel-border); border-radius:3px; padding:8px; font-family:monospace; font-size:12px;"></textarea>
+      <button class="btn" type="submit" style="margin-top:8px;">Декодировать и занести в архив</button>
+    </form>
   </div>
 
   <footer class="meta">
-    FastAPI + Jinja2 · панельные ряды, Stat/Gauge/Timeseries/BarGauge/Table/Hexdump — по образцу составных дашбордов Grafana ·
-    автообновление каждые {{ refresh_seconds }} с · JSON-API: <a href="/data.json" style="color:var(--accent)">/data.json</a>
+    FastAPI + Jinja2 · Stat/Gauge/Timeseries/BarGauge/Table/Hexdump + встроенные дашборды Grafana ·
+    автообновление UI каждые {{ refresh_seconds }} с без перезагрузки страницы · JSON-API: <a href="/data.json" style="color:var(--accent)">/data.json</a>
   </footer>
 </main>
+
+<script>
+  window.DASHBOARD_CONFIG = {
+    refreshSeconds: {{ refresh_seconds | int }},
+    minutes: {{ minutes | int }},
+    packetType: {{ packet_type | tojson }},
+    selectedPacket: {{ (selected.record_id if selected else '') | tojson }}
+  };
+</script>
+<script src="/static/dashboard.js"></script>
 </body>
 </html>

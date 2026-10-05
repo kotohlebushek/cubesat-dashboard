@@ -38,6 +38,41 @@ DATABASE_PATH = Path(os.environ.get("TELEMETRY_DB", "telemetry.db"))
 REFRESH_SECONDS = int(os.environ.get("DASHBOARD_REFRESH", "5"))
 
 
+def parse_grafana_dashboards(raw: str) -> list[dict[str, str]]:
+    """Разбирает переменную GRAFANA_DASHBOARDS в список панелей для iframe-вставки.
+
+    Формат — записи через точку с запятой: "<url>;[<заголовок>]".
+    Поддерживаются как полные ссылки на дашборд, так и uid вида /d/<uid>/<slug>.
+    """
+    dashboards: list[dict[str, str]] = []
+    for chunk in raw.split(";"):
+        entry = chunk.strip()
+        if not entry:
+            continue
+        title = ""
+        if entry.endswith("]") and "[" in entry:
+            entry, _, title = entry.rpartition("[")
+            title = title.rstrip("]").strip()
+            entry = entry.strip()
+        url = entry
+        if not url.startswith(("http://", "https://")):
+            base = GRAFANA_URL
+            if base and not url.startswith("/"):
+                url = f"{base}/d/{url}" if url else base
+            elif base:
+                url = base + url
+        if not url:
+            continue
+        if not title:
+            title = url.rsplit("/", 1)[-1] or url
+        dashboards.append({"title": title, "url": url})
+    return dashboards
+
+
+GRAFANA_URL = os.environ.get("GRAFANA_URL", "").rstrip("/")
+GRAFANA_DASHBOARDS = parse_grafana_dashboards(os.environ.get("GRAFANA_DASHBOARDS", ""))
+
+
 def load_packets(minutes: int | None, packet_type: str | None) -> list[dict[str, Any]]:
     """Читает пакеты из SQLite-архива декодера (таблица packet)."""
     return fetch_packets(DATABASE_PATH, minutes=minutes, packet_type=packet_type)
@@ -156,6 +191,17 @@ def render_gauge_html(stats: dict) -> str:
     return figure.to_html(include_plotlyjs=False, full_html=False, div_id="engine-gauge")
 
 
+def _grafana_params(minutes: int | None, packet_type: str | None) -> str:
+    """Параметры времени/переменных для iframe-ссылок Grafana (kiosk + from/to)."""
+    params = ["kiosk=tv", "theme=dark"]
+    if minutes:
+        params.append(f"from=now-{minutes}m")
+        params.append("to=now")
+    if packet_type:
+        params.append(f"var-packet_type={packet_type}")
+    return "&".join(params)
+
+
 def dashboard_context(
     request: Request,
     minutes: int | None = None,
@@ -182,6 +228,12 @@ def dashboard_context(
         "gauge": render_gauge_html(stats),
     }
 
+    grafana_query = _grafana_params(minutes, packet_type)
+    grafana_panels = []
+    for panel in GRAFANA_DASHBOARDS:
+        separator = "&" if "?" in panel["url"] else "?"
+        grafana_panels.append({**panel, "src": f'{panel["url"]}{separator}{grafana_query}'})
+
     return {
         "request": request,
         "refresh_seconds": REFRESH_SECONDS,
@@ -194,6 +246,8 @@ def dashboard_context(
         "selected": selected,
         "hexdump": hexdump,
         "charts": charts,
+        "grafana_url": GRAFANA_URL,
+        "grafana_panels": grafana_panels,
     }
 
 
@@ -241,6 +295,24 @@ def ingest(hex_code: str = Form("")):
     except ValueError as error:
         return RedirectResponse(f"/?error={error}", status_code=303)
     return RedirectResponse(f"/?packet={target}#packet-{target}", status_code=303)
+
+
+@app.get("/panels.html", response_class=HTMLResponse)
+def panels_html(
+    request: Request,
+    minutes: int = Query(0, ge=0),
+    type: str = Query(""),
+    packet: int | None = Query(None),
+):
+    """Только панельная разметка дашборда — используется JS для обновления UI
+    без перезагрузки всей страницы (частичный HTMX-подобный swap)."""
+    context = dashboard_context(
+        request,
+        minutes=minutes if minutes else None,
+        packet_type=type or None,
+        selected_id=packet,
+    )
+    return templates.TemplateResponse(request, "_panels.html", context)
 
 
 if __name__ == "__main__":
