@@ -1,0 +1,291 @@
+{
+  "uid": "cubesat-drums",
+  "title": "CubeSat XXV · Барабаны",
+  "tags": [
+    "cubesat",
+    "xxv",
+    "drums"
+  ],
+  "timezone": "utc",
+  "editable": true,
+  "refresh": "10s",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "schemaVersion": 39,
+  "version": 1,
+  "templating": {
+    "list": []
+  },
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {
+      "collapsed": false,
+      "panels": [],
+      "title": "Пробы барабанов (10×2 байта на пакет)",
+      "type": "row",
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": 1,
+      "title": "Барабан №1 · 10 проб по времени приёма",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 1
+      },
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cubesat-sqlite"
+      },
+      "targets": [
+        {
+          "target": "SELECT unixepoch(received_at) AS time, s0 AS sample_1, s1 AS sample_2, s2 AS sample_3, s3 AS sample_4, s4 AS sample_5, s5 AS sample_6, s6 AS sample_7, s7 AS sample_8, s8 AS sample_9, s9 AS sample_10 FROM drum_1_samples WHERE $__timeFilter(received_at) ORDER BY received_at ASC",
+          "refId": "A",
+          "format": "table"
+        }
+      ],
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "max": 4095,
+          "unit": "none",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "showPoints": "never",
+            "spanNulls": true,
+            "fillOpacity": 10
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#5794f2",
+                "value": null
+              },
+              {
+                "color": "#73bf69",
+                "value": 2000
+              },
+              {
+                "color": "#f2495c",
+                "value": 3500
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "mean",
+            "min",
+            "max",
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "title": "Барабан №2 · 10 проб по времени приёма",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 10
+      },
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cubesat-sqlite"
+      },
+      "targets": [
+        {
+          "target": "SELECT unixepoch(received_at) AS time, s0 AS sample_1, s1 AS sample_2, s2 AS sample_3, s3 AS sample_4, s4 AS sample_5, s5 AS sample_6, s6 AS sample_7, s7 AS sample_8, s8 AS sample_9, s9 AS sample_10 FROM drum_2_samples WHERE $__timeFilter(received_at) ORDER BY received_at ASC",
+          "refId": "A",
+          "format": "table"
+        }
+      ],
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "max": 4095,
+          "unit": "none",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "showPoints": "never",
+            "spanNulls": true,
+            "fillOpacity": 10
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#5794f2",
+                "value": null
+              },
+              {
+                "color": "#73bf69",
+                "value": 2000
+              },
+              {
+                "color": "#f2495c",
+                "value": 3500
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "mean",
+            "min",
+            "max",
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "title": "Барабан №3 · 10 проб по времени приёма",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 19
+      },
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cubesat-sqlite"
+      },
+      "targets": [
+        {
+          "target": "SELECT unixepoch(received_at) AS time, s0 AS sample_1, s1 AS sample_2, s2 AS sample_3, s3 AS sample_4, s4 AS sample_5, s5 AS sample_6, s6 AS sample_7, s7 AS sample_8, s8 AS sample_9, s9 AS sample_10 FROM drum_3_samples WHERE $__timeFilter(received_at) ORDER BY received_at ASC",
+          "refId": "A",
+          "format": "table"
+        }
+      ],
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "max": 4095,
+          "unit": "none",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "showPoints": "never",
+            "spanNulls": true,
+            "fillOpacity": 10
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#5794f2",
+                "value": null
+              },
+              {
+                "color": "#73bf69",
+                "value": 2000
+              },
+              {
+                "color": "#f2495c",
+                "value": 3500
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "mean",
+            "min",
+            "max",
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "collapsed": false,
+      "panels": [],
+      "title": "Журнал проб",
+      "type": "row",
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": 10,
+      "title": "Полные данные барабанов (raw JSON из decoded_json)",
+      "type": "table",
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 28
+      },
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cubesat-sqlite"
+      },
+      "targets": [
+        {
+          "target": "SELECT f.record_id AS ID, strftime('%Y-%m-%d %H:%M:%S', f.received_at) AS Время, f.packet_type AS Тип, json_extract(p.decoded_json,'$.drums') AS Барабаны FROM packet_flat f JOIN packet p ON p.id = f.record_id WHERE json_extract(p.decoded_json,'$.drums') IS NOT NULL ORDER BY f.received_at DESC LIMIT 30",
+          "refId": "A",
+          "format": "table"
+        }
+      ],
+      "description": "",
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    }
+  ]
+}

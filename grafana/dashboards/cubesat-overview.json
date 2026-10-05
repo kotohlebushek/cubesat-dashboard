@@ -1,0 +1,780 @@
+{
+  "uid": "cubesat-overview",
+  "title": "CubeSat XXV · Обозрение",
+  "tags": [
+    "cubesat",
+    "xxv"
+  ],
+  "timezone": "utc",
+  "editable": true,
+  "refresh": "5s",
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "schemaVersion": 39,
+  "version": 1,
+  "templating": {
+    "list": []
+  },
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {
+      "collapsed": false,
+      "panels": [],
+      "title": "Обзор · Stat",
+      "type": "row",
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": 1,
+      "title": "Пакетов всего",
+      "type": "stat",
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 1
+      },
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cubesat-sqlite"
+      },
+      "targets": [
+        {
+          "target": "SELECT COUNT(*) AS value FROM packet",
+          "refId": "A",
+          "format": "table"
+        }
+      ],
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#5794f2",
+                "value": null
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 2,
+      "title": "Научных пакетов",
+      "type": "stat",
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 4,
+        "y": 1
+      },
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cubesat-sqlite"
+      },
+      "targets": [
+        {
+          "target": "SELECT COUNT(*) AS value FROM packet WHERE packet_type IN ('XXV-01','XXV-02')",
+          "refId": "A",
+          "format": "table"
+        }
+      ],
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#73bf69",
+                "value": null
+              }
+            ]
+          }
+        }
+      },
+      "options": {}
+    },
+    {
+      "id": 3,
+      "title": "Пакетов изображений",
+      "type": "stat",
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 8,
+        "y": 1
+      },
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cubesat-sqlite"
+      },
+      "targets": [
+        {
+          "target": "SELECT COUNT(*) AS value FROM packet WHERE packet_type = 'XXV-03'",
+          "refId": "A",
+          "format": "table"
+        }
+      ],
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#b877d9",
+                "value": null
+              }
+            ]
+          }
+        }
+      },
+      "options": {}
+    },
+    {
+      "id": 4,
+      "title": "Перегрев (пакетов)",
+      "type": "stat",
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 12,
+        "y": 1
+      },
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cubesat-sqlite"
+      },
+      "targets": [
+        {
+          "target": "SELECT SUM(engine_overheat) AS value FROM packet_flat WHERE engine_overheat = 1",
+          "refId": "A",
+          "format": "table"
+        }
+      ],
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#73bf69",
+                "value": null
+              },
+              {
+                "color": "#f2495c",
+                "value": 1
+              }
+            ]
+          }
+        }
+      },
+      "options": {}
+    },
+    {
+      "id": 5,
+      "title": "Переохлаждение",
+      "type": "stat",
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 16,
+        "y": 1
+      },
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cubesat-sqlite"
+      },
+      "targets": [
+        {
+          "target": "SELECT SUM(engine_undercool) AS value FROM packet_flat WHERE engine_undercool = 1",
+          "refId": "A",
+          "format": "table"
+        }
+      ],
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#73bf69",
+                "value": null
+              },
+              {
+                "color": "#5794f2",
+                "value": 1
+              }
+            ]
+          }
+        }
+      },
+      "options": {}
+    },
+    {
+      "id": 6,
+      "title": "Последний приём",
+      "type": "stat",
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 20,
+        "y": 1
+      },
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cubesat-sqlite"
+      },
+      "targets": [
+        {
+          "target": "SELECT received_at AS value FROM packet ORDER BY received_at DESC, id DESC LIMIT 1",
+          "refId": "A",
+          "format": "table"
+        }
+      ],
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        }
+      },
+      "options": {}
+    },
+    {
+      "collapsed": false,
+      "panels": [],
+      "title": "Температуры T1–T6 · thresholds <−10 / <25 / <40 / ≥40",
+      "type": "row",
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": 10,
+      "title": "Температура T1",
+      "type": "stat",
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 5
+      },
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cubesat-sqlite"
+      },
+      "targets": [
+        {
+          "target": "SELECT t1 AS value FROM packet_flat WHERE packet_type IN ('XXV-01','XXV-02') ORDER BY received_at DESC, record_id DESC LIMIT 1",
+          "refId": "A",
+          "format": "table"
+        }
+      ],
+      "description": "Последнее значение по спецификации XXV (смещение 22–27 кадра).",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#5794f2",
+                "value": null
+              },
+              {
+                "color": "#73bf69",
+                "value": -10
+              },
+              {
+                "color": "#ffa65c",
+                "value": 25
+              },
+              {
+                "color": "#f2495c",
+                "value": 40
+              }
+            ]
+          }
+        }
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto"
+      }
+    },
+    {
+      "id": 11,
+      "title": "Температура T2",
+      "type": "stat",
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 8,
+        "y": 5
+      },
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cubesat-sqlite"
+      },
+      "targets": [
+        {
+          "target": "SELECT t2 AS value FROM packet_flat WHERE packet_type IN ('XXV-01','XXV-02') ORDER BY received_at DESC, record_id DESC LIMIT 1",
+          "refId": "A",
+          "format": "table"
+        }
+      ],
+      "description": "Последнее значение по спецификации XXV (смещение 22–27 кадра).",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#5794f2",
+                "value": null
+              },
+              {
+                "color": "#73bf69",
+                "value": -10
+              },
+              {
+                "color": "#ffa65c",
+                "value": 25
+              },
+              {
+                "color": "#f2495c",
+                "value": 40
+              }
+            ]
+          }
+        }
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto"
+      }
+    },
+    {
+      "id": 12,
+      "title": "Температура T3",
+      "type": "stat",
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 16,
+        "y": 5
+      },
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cubesat-sqlite"
+      },
+      "targets": [
+        {
+          "target": "SELECT t3 AS value FROM packet_flat WHERE packet_type IN ('XXV-01','XXV-02') ORDER BY received_at DESC, record_id DESC LIMIT 1",
+          "refId": "A",
+          "format": "table"
+        }
+      ],
+      "description": "Последнее значение по спецификации XXV (смещение 22–27 кадра).",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#5794f2",
+                "value": null
+              },
+              {
+                "color": "#73bf69",
+                "value": -10
+              },
+              {
+                "color": "#ffa65c",
+                "value": 25
+              },
+              {
+                "color": "#f2495c",
+                "value": 40
+              }
+            ]
+          }
+        }
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto"
+      }
+    },
+    {
+      "id": 13,
+      "title": "Температура T4",
+      "type": "stat",
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 9
+      },
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cubesat-sqlite"
+      },
+      "targets": [
+        {
+          "target": "SELECT t4 AS value FROM packet_flat WHERE packet_type IN ('XXV-01','XXV-02') ORDER BY received_at DESC, record_id DESC LIMIT 1",
+          "refId": "A",
+          "format": "table"
+        }
+      ],
+      "description": "Последнее значение по спецификации XXV (смещение 22–27 кадра).",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#5794f2",
+                "value": null
+              },
+              {
+                "color": "#73bf69",
+                "value": -10
+              },
+              {
+                "color": "#ffa65c",
+                "value": 25
+              },
+              {
+                "color": "#f2495c",
+                "value": 40
+              }
+            ]
+          }
+        }
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto"
+      }
+    },
+    {
+      "id": 14,
+      "title": "Температура T5",
+      "type": "stat",
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 8,
+        "y": 9
+      },
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cubesat-sqlite"
+      },
+      "targets": [
+        {
+          "target": "SELECT t5 AS value FROM packet_flat WHERE packet_type IN ('XXV-01','XXV-02') ORDER BY received_at DESC, record_id DESC LIMIT 1",
+          "refId": "A",
+          "format": "table"
+        }
+      ],
+      "description": "Последнее значение по спецификации XXV (смещение 22–27 кадра).",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#5794f2",
+                "value": null
+              },
+              {
+                "color": "#73bf69",
+                "value": -10
+              },
+              {
+                "color": "#ffa65c",
+                "value": 25
+              },
+              {
+                "color": "#f2495c",
+                "value": 40
+              }
+            ]
+          }
+        }
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto"
+      }
+    },
+    {
+      "id": 15,
+      "title": "Температура T6",
+      "type": "stat",
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 16,
+        "y": 9
+      },
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cubesat-sqlite"
+      },
+      "targets": [
+        {
+          "target": "SELECT t6 AS value FROM packet_flat WHERE packet_type IN ('XXV-01','XXV-02') ORDER BY received_at DESC, record_id DESC LIMIT 1",
+          "refId": "A",
+          "format": "table"
+        }
+      ],
+      "description": "Последнее значение по спецификации XXV (смещение 22–27 кадра).",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#5794f2",
+                "value": null
+              },
+              {
+                "color": "#73bf69",
+                "value": -10
+              },
+              {
+                "color": "#ffa65c",
+                "value": 25
+              },
+              {
+                "color": "#f2495c",
+                "value": 40
+              }
+            ]
+          }
+        }
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto"
+      }
+    },
+    {
+      "collapsed": false,
+      "panels": [],
+      "title": "Двигатель и журнал",
+      "type": "row",
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": 20,
+      "title": "Состояние двигателя (последний научный пакет)",
+      "type": "gauge",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 13
+      },
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cubesat-sqlite"
+      },
+      "targets": [
+        {
+          "target": "SELECT CASE WHEN engine_overheat = 1 THEN 100 WHEN engine_undercool = 1 THEN 0 ELSE 50 END AS value FROM packet_flat WHERE packet_type IN ('XXV-01','XXV-02') ORDER BY received_at DESC, record_id DESC LIMIT 1",
+          "refId": "A",
+          "format": "table"
+        }
+      ],
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#5794f2",
+                "value": null
+              },
+              {
+                "color": "#73bf69",
+                "value": 33
+              },
+              {
+                "color": "#f2495c",
+                "value": 67
+              }
+            ]
+          }
+        }
+      },
+      "options": {
+        "showThresholdLabels": false,
+        "showThresholdMarkers": true
+      }
+    },
+    {
+      "id": 21,
+      "title": "Флаги двигателя",
+      "type": "stat",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 13
+      },
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cubesat-sqlite"
+      },
+      "targets": [
+        {
+          "target": "SELECT 'state 0x' || upper(hex(engine_state)) || CASE WHEN engine_overheat = 1 THEN ' · ПЕРЕГРЕВ' ELSE '' END || CASE WHEN engine_undercool = 1 THEN ' · ХОЛОД' ELSE '' END AS value FROM packet_flat WHERE packet_type IN ('XXV-01','XXV-02') ORDER BY received_at DESC, record_id DESC LIMIT 1",
+          "refId": "A",
+          "format": "table"
+        }
+      ],
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        }
+      },
+      "options": {}
+    },
+    {
+      "id": 22,
+      "title": "Журнал пакетов (последние 50)",
+      "type": "table",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 13
+      },
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cubesat-sqlite"
+      },
+      "targets": [
+        {
+          "target": "SELECT record_id AS ID, strftime('%Y-%m-%d %H:%M:%S', received_at) AS Время, packet_type AS Тип, source AS Источник FROM packet_flat ORDER BY received_at DESC, id DESC LIMIT 50",
+          "refId": "A",
+          "format": "table"
+        }
+      ],
+      "description": "",
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    }
+  ]
+}

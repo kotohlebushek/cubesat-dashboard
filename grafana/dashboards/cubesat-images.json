@@ -1,0 +1,188 @@
+{
+  "uid": "cubesat-images",
+  "title": "CubeSat XXV · Изображения",
+  "tags": [
+    "cubesat",
+    "xxv",
+    "images"
+  ],
+  "timezone": "utc",
+  "editable": true,
+  "refresh": "10s",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "schemaVersion": 39,
+  "version": 1,
+  "templating": {
+    "list": []
+  },
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {
+      "collapsed": false,
+      "panels": [],
+      "title": "Сборка кадров",
+      "type": "row",
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": 1,
+      "title": "Прогресс сборки изображений (уникальные фрагменты / всего)",
+      "type": "bargauge",
+      "gridPos": {
+        "h": 10,
+        "w": 12,
+        "x": 0,
+        "y": 1
+      },
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cubesat-sqlite"
+      },
+      "targets": [
+        {
+          "target": "SELECT image_id, COUNT(DISTINCT fragment_num) AS Собрано FROM packet_flat WHERE packet_type = 'XXV-03' GROUP BY image_id ORDER BY image_id",
+          "refId": "A",
+          "format": "table"
+        }
+      ],
+      "description": "Максимум фрагментов на изображение по спецификации — 12.",
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "max": 12,
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#f2495c",
+                "value": null
+              },
+              {
+                "color": "#ffcb57",
+                "value": 7
+              },
+              {
+                "color": "#73bf69",
+                "value": 12
+              }
+            ]
+          }
+        }
+      },
+      "options": {
+        "displayMode": "gradient",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "showUnfilled": true
+      }
+    },
+    {
+      "id": 2,
+      "title": "Фрагменты по изображениям",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 10,
+        "w": 12,
+        "x": 12,
+        "y": 1
+      },
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cubesat-sqlite"
+      },
+      "targets": [
+        {
+          "target": "SELECT unixepoch(received_at) AS time, image_id AS \"Изображение\", fragment_num + 1 AS Фрагмент FROM packet_flat WHERE packet_type = 'XXV-03' AND $__timeFilter(received_at) ORDER BY received_at ASC",
+          "refId": "A",
+          "format": "table"
+        }
+      ],
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "points",
+            "showPoints": "always",
+            "pointSize": 7,
+            "lineWidth": 1
+          },
+          "min": 0,
+          "max": 12,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#b877d9",
+                "value": null
+              }
+            ]
+          }
+        }
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "table"
+        }
+      }
+    },
+    {
+      "collapsed": false,
+      "panels": [],
+      "title": "Детализация",
+      "type": "row",
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": 3,
+      "title": "Журнал пакетов XXV-03",
+      "type": "table",
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 11
+      },
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "cubesat-sqlite"
+      },
+      "targets": [
+        {
+          "target": "SELECT f.record_id AS ID, strftime('%Y-%m-%d %H:%M:%S', f.received_at) AS Время, f.image_id AS Изображение, f.fragment_num + 1 AS \"Фрагмент №\", f.fragment_total AS \"Всего\", substr(json_extract(p.decoded_json, '$.raw_hex'), 49, 20) AS \"Данные (hex)…\" FROM packet p JOIN packet_flat f ON f.record_id = p.id WHERE f.packet_type = 'XXV-03' ORDER BY f.received_at DESC, f.record_id DESC LIMIT 40",
+          "refId": "A",
+          "format": "table"
+        }
+      ],
+      "description": "",
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    }
+  ]
+}

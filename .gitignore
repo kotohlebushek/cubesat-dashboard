@@ -1,2 +1,7 @@
-__pycache__/
-telemetry.db
+# Grafana binaries and runtime data
+grafana/bin/
+grafana/data/
+grafana/logs/
+
+# Logs and temporary files
+*.log

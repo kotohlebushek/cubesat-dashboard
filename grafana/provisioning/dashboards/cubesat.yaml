@@ -1,0 +1,13 @@
+# Автозагрузка реальных дашбордов Grafana из grafana/dashboards/*.json
+apiVersion: 1
+
+providers:
+  - name: CubeSat XXV
+    orgId: 1
+    folder: CubeSat XXV
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 30
+    allowUiUpdates: true
+    options:
+      path: ${GRAFANA_HOME}/dashboards

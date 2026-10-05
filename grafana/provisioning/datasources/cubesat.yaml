@@ -1,0 +1,23 @@
+# Grafana datasources для CubeSat XXV:
+#   * SQLite (frser-sqlite-datasource) — SQL по архиву telemetry.db;
+#   * Infinity (yesoreyeram-infinity-datasource) — REST-запросы к JSON-API
+#     FastAPI-дашборда (/data.json), если Grafana смотрит на приложение.
+apiVersion: 1
+
+datasources:
+  - name: CubeSat Telemetry (SQLite)
+    uid: cubesat-sqlite
+    type: frser-sqlite-datasource
+    access: proxy
+    isDefault: true
+    jsonData:
+      path: ${TELEMETRY_DB}
+    readOnly: false
+
+  - name: CubeSat API (Infinity)
+    uid: cubesat-api
+    type: yesoreyeram-infinity-datasource
+    access: proxy
+    isDefault: false
+    jsonData:
+      base_url: ${CUBESAT_API_URL}
