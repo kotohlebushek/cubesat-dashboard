@@ -349,8 +349,11 @@ def dashboard(
         selected_id=packet,
     )
     context["ingest_error"] = error
-    # Частичный запрос: отдаём только фрагмент UI (для HTMX-обновления без перезагрузки страницы)
-    if _is_partial(request):
+    # Частичный запрос — ТОЛЬКО от HTMX (заголовок HX-Request): отдаём один фрагмент UI.
+    # Обычная навигация браузера с ?partial=1 в адресной строке (например, сохранённый или
+    # скопированный URL) возвращает полноценную страницу: иначе браузер получил бы HTML-фрагмент
+    # без <head>, plotly.min.js и скриптов обновления — Plotly не определён и графики «пропадают».
+    if request.headers.get("HX-Request") == "true":
         return templates.TemplateResponse(request, "_dashboard_content.html", context)
     return templates.TemplateResponse(request, "dashboard.html", context)
 
@@ -380,14 +383,18 @@ def ingest(request: Request, hex_code: str = Form("")):
     """
     params: dict[str, Any] = {"minutes": request.query_params.get("minutes", "0"),
                               "type": request.query_params.get("type", "")}
+    # Фрагмент отдаём только реальному HTMX-запросу (HX-Request): при обычной отправке формы
+    # браузер должен получить полноценную страницу (иначе вместо неё отрисуется голый
+    # HTML-фрагмент без Plotly — «графики пропадут»).
+    is_htmx = request.headers.get("HX-Request") == "true"
     try:
         decode_frame_result = ingest_hex(hex_code.strip(), DATABASE_PATH)
         target = decode_frame_result.get("record_id")
     except ValueError as error:
-        if _is_partial(request):
+        if is_htmx:
             return dashboard(_as_partial_get(request, error=str(error)))
         return RedirectResponse(f"/?error={error}", status_code=303)
-    if _is_partial(request):
+    if is_htmx:
         params["packet"] = target
         return dashboard(_as_partial_get(request, packet=target))
     query = {k: v for k, v in params.items() if v not in ("", None)}

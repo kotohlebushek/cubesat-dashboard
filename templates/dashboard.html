@@ -52,6 +52,17 @@
     onDashboardRefresh(event.detail && event.detail.target ? event.detail.target : document);
   });
 
+  // Страховка на случай, если браузер всё же получил partial-фрагмент как целую страницу
+  // (старый кэш сервера, прямой запрос без HX-Request): редирект на полную версию того же URL.
+  document.addEventListener('DOMContentLoaded', function () {
+    if (window.Plotly) return; // страница загружена штатно — ничего делать не нужно
+    var url = new URL(window.location.href);
+    if (url.searchParams.get('partial') === '1') {
+      url.searchParams.delete('partial');
+      window.location.replace(url.toString());
+    }
+  });
+
   // Частичное автообновление UI: раз в REFRESH секунд запрашиваем только HTML-фрагмент
   // панелей (GET /?partial=1 с текущими фильтрами) и заменяем <main id="dashboard-root">.
   // Страница целиком НЕ перезагружается: сохраняются скролл и фокус форм.
