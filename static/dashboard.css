@@ -117,12 +117,25 @@ main { padding: 14px 18px 40px; max-width: 1600px; margin: 0 auto; }
 .status-info  { color: var(--accent); }
 .status-neutral { color: var(--text); }
 
-/* Квадратные плитки обзора сеанса связи (сетка 3×2, сторона ограничена сверху) */
+/* Плитки обзора сеанса связи: компактные, выровненные по высоте строки.
+   Квадратная форма (aspect-ratio: 1/1) здесь НЕ используется — на широких
+   мониторах она растягивала плитки до 300×300 px и «ломала» сетку раздела. */
 .overview-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.overview-square { aspect-ratio: 1 / 1; min-height: 0; max-width: min(300px, 100%); justify-self: center; width: 100%; }
-.overview-grid .panel { display: flex; align-items: center; justify-content: center; }
+.overview-grid .panel.overview-tile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 96px;
+  padding: 12px;
+}
 .overview-grid .stat { width: 100%; }
-.sparkline { display: block; width: 82%; height: 46px; margin: 8px auto 0; opacity: .9; }
+.overview-grid .value { font-size: 26px; line-height: 1.25; }
+.overview-grid .label { margin-top: 2px; }
+/* Ограничиваем ширину плиток на широких экранах, чтобы они не растягивались на всю колонку */
+@media (min-width: 901px) {
+  .overview-grid .panel.overview-tile { max-width: 340px; width: 100%; justify-self: center; }
+}
+.sparkline { display: block; width: 82%; height: 34px; margin: 6px auto 0; opacity: .9; }
 
 table.log { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 table.log th {

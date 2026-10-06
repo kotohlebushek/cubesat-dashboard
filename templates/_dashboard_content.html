@@ -4,26 +4,26 @@
   <!-- ═══════════ Раздел: Обзор ═══════════ -->
   <div class="row-title">Обзор сеанса связи</div>
   <div class="grid cols-3 overview-grid">
-    <div class="panel stat overview-square">
+    <div class="panel stat overview-tile">
       <div class="value status-info">{{ stats.total }}</div>
       <div class="label">Принято пакетов</div>
     </div>
-    <div class="panel stat overview-square">
+    <div class="panel stat overview-tile">
       <div class="value status-ok">{{ stats.science_count }}</div>
       <div class="label">Научных пакетов</div>
     </div>
-    <div class="panel stat overview-square">
+    <div class="panel stat overview-tile">
       <div class="value status-neutral">{{ stats.image_count }}</div>
       <div class="label">Пакетов изображений</div>
     </div>
-    <div class="panel overview-square">
+    <div class="panel overview-tile">
       {{ charts.engine_state | safe }}
     </div>
-    <div class="panel overview-square">
+    <div class="panel overview-tile">
       {{ charts.avg_temp_tile | safe }}
     </div>
-    <div class="panel stat overview-square">
-      <div class="value status-neutral" style="font-size:18px; padding-top:8px;">{{ stats.last_time }}</div>
+    <div class="panel stat overview-tile">
+      <div class="value status-neutral" style="font-size:16px;">{{ stats.last_time }}</div>
       <div class="label">Последний приём, UTC</div>
     </div>
   </div>
