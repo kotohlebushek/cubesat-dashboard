@@ -15,6 +15,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlencode
 
 import plotly.graph_objects as go
 from fastapi import FastAPI, Form, Query, Request
@@ -197,6 +198,25 @@ def dashboard_context(
     }
 
 
+def _is_partial(request: Request) -> bool:
+    """Частичный (без перезагрузки страницы) запрос — по заголовку HTMX или ?partial=1."""
+    return request.headers.get("HX-Request") == "true" or request.query_params.get("partial") == "1"
+
+
+def _as_partial_get(request: Request, **overrides: Any) -> Request:
+    """Превращает POST-запрос в «GET-подобный» для повторного рендера фрагмента UI тем же обработчиком."""
+    params = {
+        "minutes": request.query_params.get("minutes", "0"),
+        "type": request.query_params.get("type", ""),
+        "partial": "1",
+    }
+    params.update({k: str(v) for k, v in overrides.items() if v is not None})
+    scope = dict(request.scope)
+    scope["method"] = "GET"
+    scope["query_string"] = urlencode(params).encode()
+    return Request(scope)
+
+
 @app.get("/", response_class=HTMLResponse)
 def dashboard(
     request: Request,
@@ -212,6 +232,9 @@ def dashboard(
         selected_id=packet,
     )
     context["ingest_error"] = error
+    # Частичный запрос: отдаём только фрагмент UI (для HTMX-обновления без перезагрузки страницы)
+    if _is_partial(request):
+        return templates.TemplateResponse(request, "_dashboard_content.html", context)
     return templates.TemplateResponse(request, "dashboard.html", context)
 
 
@@ -233,14 +256,26 @@ def data_json(
 
 
 @app.post("/ingest")
-def ingest(hex_code: str = Form("")):
-    """Приём нового 72-байтового кадра в HEX-виде: декодирование + запись в архив."""
+def ingest(request: Request, hex_code: str = Form("")):
+    """Приём нового 72-байтового кадра в HEX-виде: декодирование + запись в архив.
+
+    Для частичного (HTMX) запроса возвращает обновлённый фрагмент UI без перезагрузки страницы.
+    """
+    params: dict[str, Any] = {"minutes": request.query_params.get("minutes", "0"),
+                              "type": request.query_params.get("type", "")}
     try:
         decode_frame_result = ingest_hex(hex_code.strip(), DATABASE_PATH)
         target = decode_frame_result.get("record_id")
     except ValueError as error:
+        if _is_partial(request):
+            return dashboard(_as_partial_get(request, error=str(error)))
         return RedirectResponse(f"/?error={error}", status_code=303)
-    return RedirectResponse(f"/?packet={target}#packet-{target}", status_code=303)
+    if _is_partial(request):
+        params["packet"] = target
+        return dashboard(_as_partial_get(request, packet=target))
+    query = {k: v for k, v in params.items() if v not in ("", None)}
+    query["packet"] = target
+    return RedirectResponse(f"/?{urlencode(query)}#packet-{target}", status_code=303)
 
 
 if __name__ == "__main__":
