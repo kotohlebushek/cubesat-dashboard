@@ -1,29 +1,26 @@
-{# Фрагмент интерфейса дашборда. Рендерится целиком в составе dashboard.html и
-   отдельно — для частичного обновления без перезагрузки страницы (?partial=1). #}
+{# Основной фрагмент интерфейса дашборда: включается в dashboard.html.
+   Автообновление UI делает static/dashboard.js через JSON-API /api/dashboard,
+   HTML-фрагменты через параметры запроса больше не используются. #}
 <main id="dashboard-root">
   <!-- ═══════════ Раздел: Обзор ═══════════ -->
   <div class="row-title">Обзор сеанса связи</div>
   <div class="grid cols-3 overview-grid">
     <div class="panel stat overview-tile">
-      <div class="value status-info">{{ stats.total }}</div>
+      <div class="value status-info" id="stat-total">{{ stats.total }}</div>
       <div class="label">Принято пакетов</div>
     </div>
     <div class="panel stat overview-tile">
-      <div class="value status-ok">{{ stats.science_count }}</div>
+      <div class="value status-ok" id="stat-science">{{ stats.science_count }}</div>
       <div class="label">Научных пакетов</div>
     </div>
     <div class="panel stat overview-tile">
-      <div class="value status-neutral">{{ stats.image_count }}</div>
+      <div class="value status-neutral" id="stat-images">{{ stats.image_count }}</div>
       <div class="label">Пакетов изображений</div>
     </div>
-    <div class="panel overview-tile">
-      {{ charts.engine_state | safe }}
-    </div>
-    <div class="panel overview-tile">
-      {{ charts.avg_temp_tile | safe }}
-    </div>
+    <div class="panel overview-tile" id="engine-state-tile"></div>
+    <div class="panel overview-tile" id="avg-temp-tile"></div>
     <div class="panel stat overview-tile">
-      <div class="value status-neutral" style="font-size:16px;">{{ stats.last_time }}</div>
+      <div class="value status-neutral" style="font-size:16px;" id="stat-last-time">{{ stats.last_time }}</div>
       <div class="label">Последний приём, UTC</div>
     </div>
   </div>
@@ -58,7 +55,7 @@
     </div>
     <div class="panel" style="grid-column: span 2;">
       <h3>Среднеарифметическая температура за сеанс</h3>
-      {{ charts.avg_temp | safe }}
+      <div id="avg-temp" class="plot-holder"></div>
     </div>
   </div>
 
@@ -67,11 +64,11 @@
   <div class="grid cols-2">
     <div class="panel">
       <h3>Температуры датчиков T1–T6</h3>
-      {{ charts.temps | safe }}
+      <div id="ts-temp-per-c" class="plot-holder"></div>
     </div>
     <div class="panel">
       <h3>Пробы барабанов (по 10 измерений на пакет)</h3>
-      {{ charts.drums | safe }}
+      <div id="ts-proby-barabanov-otschety" class="plot-holder"></div>
     </div>
   </div>
 
@@ -100,9 +97,9 @@
     </div>
     <div class="panel">
       <h3>Прогресс сборки изображений</h3>
-      {{ charts.images | safe }}
+      <div id="image-bargauge" class="plot-holder"></div>
       {% if images %}
-      <table class="legend-table">
+      <table class="legend-table" id="images-legend">
         {% for img in images %}
         <tr>
           <td>№{{ img.image_id }}</td>
@@ -119,45 +116,14 @@
   </div>
 
   <!-- ═══════════ Раздел: Журнал пакетов ═══════════ -->
-  <div class="row-title">Журнал пакетов</div>
-  <div class="panel">
-    {% if table_rows %}
-    <table class="log">
-      <thead>
-        <tr><th>№</th><th>Время (UTC)</th><th>Тип</th><th>Источник</th><th>Назначение</th><th>Состояние</th><th>Примечание</th></tr>
-      </thead>
-      <tbody>
-        {% for row in table_rows %}
-        <tr id="packet-{{ row.id }}">
-          <td><a href="/?minutes={{ minutes }}&type={{ packet_type }}&packet={{ row.id }}"
-                 hx-get="/?minutes={{ minutes }}&type={{ packet_type }}&packet={{ row.id }}&partial=1"
-                 hx-target="#dashboard-root" hx-swap="outerHTML">№{{ row.id }}</a></td>
-          <td>{{ row.time }}</td>
-          <td><b>{{ row.type }}</b></td>
-          <td>{{ row.source }}</td>
-          <td>{{ row.dest }}</td>
-          <td><span class="badge" style="background:{{ row.status_color }};
-            {%- if 'перегрев' in row.detail %}; color:#fff{% endif -%}">
-            {%- if 'перегрев' in row.detail %}ОПАСНО
-            {%- elif 'переохлаждение' in row.detail %}ХОЛОДНО
-            {%- elif row.type == 'XXV-03' %}ИЗОБРАЖЕНИЕ
-            {%- else %}НОРМА {%- endif -%}
-          </span></td>
-          <td>{{ row.detail }}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-    {% else %}
-    <div class="empty">Архив пуст — передайте кадр в шестнадцатеричном виде в форме ниже или через консольный декодер</div>
-    {% endif %}
-  </div>
+  {% include "_log_table.html" %}
 
   <!-- ═══════════ Раздел: Постраничный разбор кадра ═══════════ -->
-  <div class="row-title">Разбор кадра {% if selected %}№{{ selected.record_id }} ({{ selected.packet_type }}, {{ selected._time }} UTC){% endif %}</div>
+  <div class="row-title" id="frame-title">Разбор кадра {% if selected %}№{{ selected.record_id }} ({{ selected.packet_type }}, {{ selected._time }} UTC){% endif %}</div>
   <div class="grid cols-2">
     <div class="panel">
       <h3>Побайтовый разбор кадра</h3>
+      <div id="hexdump-area">
       {% if hexdump %}
       <div class="byte-dump">
         {% set fields = hexdump.fields %}
@@ -185,6 +151,7 @@
       {% else %}
       <div class="empty">Пакет не выбран</div>
       {% endif %}
+      </div>
     </div>
 
     <div class="panel">
@@ -194,9 +161,7 @@
         Ошибка приёма: {{ ingest_error }}
       </div>
       {% endif %}
-      <form method="post" action="/ingest?minutes={{ minutes }}&packet={{ selected.record_id if selected else '' }}&type={{ packet_type | urlencode }}"
-            hx-post="/ingest?minutes={{ minutes }}&packet={{ selected.record_id if selected else '' }}&type={{ packet_type | urlencode }}"
-            hx-target="#dashboard-root" hx-swap="outerHTML">
+      <form method="post" action="/ingest?minutes={{ minutes }}&packet={{ selected.record_id if selected else '' }}&type={{ packet_type | urlencode }}">
         <textarea name="hex_code" rows="6" placeholder="0D 98 46 40 40 40 60 6E 90 D2 6C 84 6C 60 03 F0 25 01 … (72 байта)"
                   style="width:100%; background:#111217; color:var(--text); border:1px solid var(--panel-border); border-radius:3px; padding:8px; font-family:monospace; font-size:12px;"></textarea>
         <button class="btn" type="submit" style="margin-top:8px;">Декодировать и занести в архив</button>
@@ -204,7 +169,7 @@
       {% if selected and selected.raw_hex %}
       <div style="margin-top:14px;">
         <h3>Поля заголовка выбранного пакета</h3>
-        <table class="legend-table">
+        <table class="legend-table" id="selected-fields">
           <tr><td class="off">Адрес получателя</td><td><b>{{ selected.destination }}</b> (адрес подстанций 0x{{ '%02X' | format(selected.destination_ssid) }})</td></tr>
           <tr><td class="off">Позывной спутника</td><td><b>{{ selected.source }}</b> (адрес подстанций 0x{{ '%02X' | format(selected.source_ssid) }})</td></tr>
           <tr><td class="off">Управление / протокол</td><td>0x{{ '%02X' | format(selected.control) }} / 0x{{ '%02X' | format(selected.pid) }}</td></tr>

@@ -1,0 +1,33 @@
+  <!-- ═══════════ Раздел: Журнал пакетов ═══════════ -->
+  <div class="row-title">Журнал пакетов</div>
+  <div class="panel" id="log-panel">
+    {% if table_rows %}
+    <table class="log">
+      <thead>
+        <tr><th>№</th><th>Время (UTC)</th><th>Тип</th><th>Источник</th><th>Назначение</th><th>Состояние</th><th>Примечание</th></tr>
+      </thead>
+      <tbody>
+        {% for row in table_rows %}
+        <tr id="packet-{{ row.id }}">
+          <td><a class="packet-link" href="/?minutes={{ minutes }}&type={{ packet_type }}&packet={{ row.id }}"
+                 data-packet="{{ row.id }}">№{{ row.id }}</a></td>
+          <td>{{ row.time }}</td>
+          <td><b>{{ row.type }}</b></td>
+          <td>{{ row.source }}</td>
+          <td>{{ row.dest }}</td>
+          <td><span class="badge" style="background:{{ row.status_color }};
+            {%- if 'перегрев' in row.detail %}; color:#fff{% endif -%}">
+            {%- if 'перегрев' in row.detail %}ОПАСНО
+            {%- elif 'переохлаждение' in row.detail %}ХОЛОДНО
+            {%- elif row.type == 'XXV-03' %}ИЗОБРАЖЕНИЕ
+            {%- else %}НОРМА {%- endif -%}
+          </span></td>
+          <td>{{ row.detail }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="empty">Архив пуст — передайте кадр в шестнадцатеричном виде в форме ниже или через консольный декодер</div>
+    {% endif %}
+  </div>

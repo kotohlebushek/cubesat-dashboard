@@ -1,1 +1,3 @@
-*.log
+# Compiled files
+__pycache__/
+*.pyc

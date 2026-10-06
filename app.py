@@ -12,11 +12,12 @@ decoder.py (таблица packet).
 
 from __future__ import annotations
 
+import json
 import os
 import re
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 import plotly.graph_objects as go
 from fastapi import FastAPI, Form, Query, Request
@@ -84,33 +85,29 @@ def _slug(text: str) -> str:
     return re.sub(r"-+", "-", cleaned).strip("-")
 
 
-def _fig_to_html(figure: "go.Figure", div_id: str) -> str:
-    """HTML-фрагмент графика Plotly.
+def chart_payload(figure: "go.Figure", div_id: str) -> dict[str, Any]:
+    """Данные графика Plotly в JSON-виде для клиента (static/dashboard.js).
 
-    Контейнер всегда имеет стабильный div_id, а его содержимое (div + inline-скрипт
-    Plotly.newPlot) завёрнуто в <template>. После любой замены фрагментов UI
-    (автообновление / выбор пакета) скрипт onDashboardRefresh заново вставляет
-    содержимое шаблона в контейнер — графики перерисовываются и не «пропадают».
-    Для первоначальной загрузки страницы добавлен инлайновый вызов: он разворачивает
-    шаблон сразу при парсинге HTML (до объявления функции onDashboardRefresh,
-    которая определена в нижнем <script> документа). При последующих частичных
-    обновлениях UI графики разворачивает и перерисовывает onDashboardRefresh.
+    Клиент рисует график стабильным Plotly.newPlot/Plotly.react в контейнере с этим
+    div_id; сервер больше не отдаёт инлайновые <script>/<template> с графиками —
+    при автообновлении DOM-контейнеры графиков вообще не заменяются, поэтому
+    графики не могут «пропасть».
     """
-    inner = figure.to_html(include_plotlyjs=False, full_html=False, div_id=div_id)
-    bootstrap = (
-        f'<script>(function(){{var h=document.getElementById("{div_id}-holder");'
-        "if(window.__plotsBooted&&window.onDashboardRefresh){window.onDashboardRefresh(h);}"
-        "else{var t=h.querySelector('template');if(t){h.innerHTML='';h.appendChild(t.content.cloneNode(true));}}})();</script>"
-    )
-    return f'<div id="{div_id}-holder" class="plot-holder"><template>{inner}</template>{bootstrap}</div>'
+    spec = json.loads(figure.to_json())
+    return {
+        "id": div_id,
+        "data": spec.get("data", []),
+        "layout": spec.get("layout", {}),
+        "config": {"responsive": True},
+    }
 
 
-def render_timeseries_html(
+def build_timeseries_figure(
     series_list: list[dict],
     ytitle: str,
     only_names: set[str] | None = None,
     value_suffix: str = "",
-) -> str:
+) -> "go.Figure":
     """Timeseries-панель (Grafana): линии по времени приёма + легенда с текущими значениями.
 
     only_names — если задано, в график попадают только ряды с такими именами
@@ -136,10 +133,20 @@ def render_timeseries_html(
         )
     figure.update_yaxes(title_text=ytitle)
     figure.update_xaxes(title_text="Время приёма (UTC)", type="date", tickformat="%H:%M:%S")
-    return _fig_to_html(figure, "ts-" + _slug(ytitle))
+    return figure
 
 
-def render_bargauge_html(images: list[dict]) -> str:
+def timeseries_chart_payload(
+    series_list: list[dict],
+    ytitle: str,
+    only_names: set[str] | None = None,
+    value_suffix: str = "",
+) -> dict[str, Any]:
+    return chart_payload(build_timeseries_figure(series_list, ytitle, only_names, value_suffix),
+                         "ts-" + _slug(ytitle))
+
+
+def build_bargauge_figure(images: list[dict]) -> "go.Figure":
     """BarGauge-панель (Grafana): прогресс сборки каждого изображения в процентах."""
     figure = go.Figure(layout=_base_layout(height=max(220, 70 * len(images) + 90)))
     if images:
@@ -164,11 +171,15 @@ def render_bargauge_html(images: list[dict]) -> str:
         figure.update_xaxes(range=[0, 110], title_text="Собрано, %", gridcolor=GRID_COLOR)
         figure.update_yaxes(gridcolor="rgba(0,0,0,0)")
     figure.update_layout(bargap=0.35)
-    return _fig_to_html(figure, "image-bargauge")
+    return figure
 
 
-def render_engine_state_html(stats: dict) -> str:
-    """Плитка состояния двигателя (как раньше — вместо gauge-панели)."""
+def bargauge_chart_payload(images: list[dict]) -> dict[str, Any]:
+    return chart_payload(build_bargauge_figure(images), "image-bargauge")
+
+
+def engine_state_payload(stats: dict) -> dict[str, Any]:
+    """Плитка состояния двигателя (для серверного HTML и для JSON-API — один источник)."""
     if stats.get("engine_overheat"):
         cls, label = "status-bad", "перегрев"
     elif stats.get("engine_undercool"):
@@ -176,11 +187,10 @@ def render_engine_state_html(stats: dict) -> str:
     else:
         cls, label = "status-ok", "в норме"
     state = stats.get("engine_state")
-    unit = f'<div class="unit">состояние 0x{state:02X}</div>' if isinstance(state, int) else ""
-    return f'<div class="stat"><div class="value {cls}" style="font-size:22px;">{label}</div><div class="label">Двигатель</div>{unit}</div>'
+    return {"cls": cls, "label": label, "state_hex": f"0x{state:02X}" if isinstance(state, int) else None}
 
 
-def render_avg_temperature_html(timeseries: dict) -> str:
+def build_avg_temperature_figure(timeseries: dict) -> "go.Figure":
     """График среднеарифметической температуры по сеансу (аналог прежней панели двигателя)."""
     series = timeseries.get("avgTempSeries") or {}
     points = series.get("points") or []
@@ -205,42 +215,35 @@ def render_avg_temperature_html(timeseries: dict) -> str:
     figure.update_yaxes(title_text="Температура, °C", gridcolor=GRID_COLOR, zeroline=False, rangemode="tozero")
     figure.update_xaxes(title_text="Время приёма (UTC)", type="date", tickformat="%H:%M", gridcolor=GRID_COLOR)
     figure.update_layout(hovermode="x unified")
-    return _fig_to_html(figure, "avg-temp")
+    return figure
 
 
-def render_avg_temperature_tile_html(timeseries: dict) -> str:
-    """Квадратная мини-плитка средней температуры для обзора сеанса: число + спарклайн."""
+def avg_temperature_chart_payload(timeseries: dict) -> dict[str, Any]:
+    return chart_payload(build_avg_temperature_figure(timeseries), "avg-temp")
+
+
+def avg_temp_tile_payload(timeseries: dict) -> dict[str, Any]:
+    """Мини-плитка средней температуры для обзора сеанса: число + спарклайн (данные для JS)."""
     series = timeseries.get("avgTempSeries") or {}
     points = series.get("points") or []
     if not points:
-        return '<div class="stat"><div class="value status-neutral">—</div><div class="label">Средняя температура, °C</div></div>'
-    last_value = points[-1]["y"]
-    xs = [p["x"] for p in points]
+        return {"empty": True}
     ys = [p["y"] for p in points]
-    width, height = 200, 46
     min_y, max_y = min(ys), max(ys)
     span = (max_y - min_y) or 1.0
-    min_x, max_x = min(xs), max(xs)
-    xspan = (max_x - min_x) or 1.0
-    coords = " ".join(
-        f"{(x - min_x) / xspan * (width - 4) + 2:.1f},{height - 4 - (y - min_y) / span * (height - 8):.1f}"
-        for x, y in zip(xs, ys)
-    )
-    color = series.get("color", "#73bf69")
-    sparkline = (
-        f'<svg class="sparkline" viewBox="0 0 {width} {height}" preserveAspectRatio="none">'
-        f'<polyline points="{coords}" fill="none" stroke="{color}" stroke-width="2"/></svg>'
-    )
+    values = [round((y - min_y) / span, 4) for y in ys]
+    last_value = points[-1]["y"]
     cls = "status-ok" if isinstance(last_value, (int, float)) and last_value >= 0 else "status-info"
-    return (
-        f'<div class="stat">'
-        f'<div class="value {cls}" style="font-size:26px;">{last_value}</div>'
-        f'<div class="label">Средняя температура, °C</div>'
-        f"{sparkline}</div>"
-    )
+    return {
+        "empty": False,
+        "value": last_value,
+        "cls": cls,
+        "color": series.get("color", "#73bf69"),
+        "spark": values,
+    }
 
 
-def render_temperatures_html(timeseries: dict) -> str:
+def build_temperatures_figure(timeseries: dict) -> "go.Figure":
     """Сглаженная кривая температур T1–T6 по последнему сеансу (для строки обзора)."""
     series_list = timeseries.get("tempSeries") or []
     figure = go.Figure(layout=_base_layout(height=300))
@@ -265,15 +268,15 @@ def render_temperatures_html(timeseries: dict) -> str:
     figure.update_yaxes(title_text="Температура, °C", gridcolor=GRID_COLOR, zeroline=False)
     figure.update_xaxes(title_text="Время приёма (UTC)", type="date", tickformat="%H:%M", gridcolor=GRID_COLOR)
     figure.update_layout(showlegend=has_points, hovermode="x unified")
-    return _fig_to_html(figure, "temps-overview")
+    return figure
 
 
-def dashboard_context(
-    request: Request,
-    minutes: int | None = None,
-    packet_type: str | None = None,
-    selected_id: int | None = None,
-) -> dict[str, Any]:
+def temperatures_chart_payload(timeseries: dict) -> dict[str, Any]:
+    return chart_payload(build_temperatures_figure(timeseries), "temps-overview")
+
+
+def _collect_dashboard_data(minutes: int | None, packet_type: str | None, selected_id: int | None) -> dict[str, Any]:
+    """Единый источник данных дашборда: используется и для серверного HTML, и для JSON-API."""
     packets = load_packets(minutes, packet_type)
     stats = build_stats(packets)
     timeseries = build_timeseries(packets)
@@ -287,17 +290,36 @@ def dashboard_context(
         selected = packets[-1]
     hexdump = build_hexdump(selected) if selected else None
 
+    return {
+        "packets": packets,
+        "stats": stats,
+        "timeseries": timeseries,
+        "images": images,
+        "table_rows": table_rows,
+        "selected": selected,
+        "hexdump": hexdump,
+    }
+
+
+def dashboard_context(
+    request: Request,
+    minutes: int | None = None,
+    packet_type: str | None = None,
+    selected_id: int | None = None,
+) -> dict[str, Any]:
+    data = _collect_dashboard_data(minutes, packet_type, selected_id)
+
     charts = {
-        "temps": render_timeseries_html(
-            timeseries["tempSeries"], "Температура, °C",
+        "temps": timeseries_chart_payload(
+            data["timeseries"]["tempSeries"], "Температура, °C",
             only_names={"T1", "T2", "T3", "T4", "T5", "T6"}, value_suffix=" °C",
         ),
-        "drums": render_timeseries_html(timeseries["drumSeries"], "Пробы барабанов, отсчёты"),
-        "images": render_bargauge_html(images),
-        "engine_state": render_engine_state_html(stats),
-        "avg_temp": render_avg_temperature_html(timeseries),
-        "avg_temp_tile": render_avg_temperature_tile_html(timeseries),
-        "temps_overview": render_temperatures_html(timeseries),
+        "drums": timeseries_chart_payload(data["timeseries"]["drumSeries"], "Пробы барабанов, отсчёты"),
+        "images": bargauge_chart_payload(data["images"]),
+        "engine_state": engine_state_payload(data["stats"]),
+        "avg_temp": avg_temperature_chart_payload(data["timeseries"]),
+        "avg_temp_tile": avg_temp_tile_payload(data["timeseries"]),
+        "temps_overview": temperatures_chart_payload(data["timeseries"]),
     }
 
     return {
@@ -305,33 +327,14 @@ def dashboard_context(
         "refresh_seconds": REFRESH_SECONDS,
         "minutes": minutes if minutes is not None else 0,
         "packet_type": packet_type or "",
-        "stats": stats,
-        "timeseries": timeseries,
-        "images": images,
-        "table_rows": table_rows,
-        "selected": selected,
-        "hexdump": hexdump,
+        "stats": data["stats"],
+        "timeseries": data["timeseries"],
+        "images": data["images"],
+        "table_rows": data["table_rows"],
+        "selected": data["selected"],
+        "hexdump": data["hexdump"],
         "charts": charts,
     }
-
-
-def _is_partial(request: Request) -> bool:
-    """Частичный (без перезагрузки страницы) запрос — по заголовку HTMX или ?partial=1."""
-    return request.headers.get("HX-Request") == "true" or request.query_params.get("partial") == "1"
-
-
-def _as_partial_get(request: Request, **overrides: Any) -> Request:
-    """Превращает POST-запрос в «GET-подобный» для повторного рендера фрагмента UI тем же обработчиком."""
-    params = {
-        "minutes": request.query_params.get("minutes", "0"),
-        "type": request.query_params.get("type", ""),
-        "partial": "1",
-    }
-    params.update({k: str(v) for k, v in overrides.items() if v is not None})
-    scope = dict(request.scope)
-    scope["method"] = "GET"
-    scope["query_string"] = urlencode(params).encode()
-    return Request(scope)
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -345,6 +348,21 @@ def dashboard_page(
     return render_dashboard(request, minutes=minutes, type_=type, packet=packet, error=error)
 
 
+def _normalize_params(minutes: Any = 0, type_: Any = "", packet: Any = None) -> tuple[int, str, int | None]:
+    """Приводит параметры из query-строки (всегда строки) к типам в API дашборда."""
+    try:
+        minutes_int = int(minutes or 0)
+    except (TypeError, ValueError):
+        minutes_int = 0
+    if isinstance(packet, str) and packet.isdigit():
+        packet_int: int | None = int(packet)
+    elif isinstance(packet, int):
+        packet_int = packet
+    else:
+        packet_int = None
+    return minutes_int, ("" if type_ is None else str(type_)), packet_int
+
+
 def render_dashboard(
     request: Request,
     minutes: Any = 0,
@@ -352,35 +370,110 @@ def render_dashboard(
     packet: Any = None,
     error: Any = "",
 ) -> HTMLResponse:
-    """Рендер дашборда: полная страница либо фрагмент UI (только для HTMX-запросов).
+    """Рендер полной страницы дашборда.
 
-    Вызывается и напрямую из POST /ingest — поэтому параметры принимаются «как есть»
-    (строки из query_string допустимы) и нормализуются внутри функции.
+    Частичное обновление UI больше НЕ передаётся как HTML через параметры запроса:
+    страница раз в REFRESH секунд опрашивает JSON-эндпоинт /api/dashboard и сама
+    перерисовывает панели и графики на клиенте (см. static/dashboard.js).
     """
-    try:
-        minutes = int(minutes or 0)
-    except (TypeError, ValueError):
-        minutes = 0
-    if isinstance(packet, str) and packet.isdigit():
-        packet = int(packet)
-    elif not isinstance(packet, int):
-        packet = None
-    type_ = "" if type_ is None else str(type_)
-    error = "" if error is None else str(error)
-    context = dashboard_context(
-        request,
-        minutes=minutes if minutes else None,
-        packet_type=type_ or None,
-        selected_id=packet,
-    )
-    context["ingest_error"] = error
-    # Частичный запрос — ТОЛЬКО от HTMX (заголовок HX-Request): отдаём один фрагмент UI.
-    # Обычная навигация браузера с ?partial=1 в адресной строке (например, сохранённый или
-    # скопированный URL) возвращает полноценную страницу: иначе браузер получил бы HTML-фрагмент
-    # без <head>, plotly.min.js и скриптов обновления — Plotly не определён и графики «пропадают».
-    if request.headers.get("HX-Request") == "true":
-        return templates.TemplateResponse(request, "_dashboard_content.html", context)
+    minutes, type_, packet = _normalize_params(minutes, type_, packet)
+    data = _collect_dashboard_data(minutes if minutes else None, type_ or None, packet)
+    payload = _dashboard_payload(minutes, type_, packet)
+    context = {
+        "request": request,
+        "refresh_seconds": REFRESH_SECONDS,
+        "minutes": minutes,
+        "packet_type": type_,
+        "stats": data["stats"],
+        "timeseries": data["timeseries"],
+        "images": data["images"],
+        "selected": data["selected"],
+        "hexdump": data["hexdump"],
+        "ingest_error": "" if error is None else str(error),
+        # Клиентское состояние для static/dashboard.js: те же данные, что отдаёт /api/dashboard.
+        "dashboard_state": payload,
+    }
     return templates.TemplateResponse(request, "dashboard.html", context)
+
+
+def _dashboard_payload(minutes: int, type_: str, packet: int | None) -> dict[str, Any]:
+    """Собирает данные дашборда в виде JSON-структуры (без HTML графиков)."""
+    data = _collect_dashboard_data(minutes if minutes else None, type_ or None, packet)
+    stats, timeseries, images, table_rows, selected, hexdump = (
+        data["stats"], data["timeseries"], data["images"], data["table_rows"], data["selected"], data["hexdump"]
+    )
+
+    charts = {
+        "temps": timeseries_chart_payload(timeseries["tempSeries"], "Температура, °C",
+                                          only_names={"T1", "T2", "T3", "T4", "T5", "T6"}, value_suffix=" °C"),
+        "drums": timeseries_chart_payload(timeseries["drumSeries"], "Пробы барабанов, отсчёты"),
+        "images": bargauge_chart_payload(images),
+        "avg_temp": avg_temperature_chart_payload(timeseries),
+        "temps_overview": temperatures_chart_payload(timeseries),
+        "engine_state": engine_state_payload(stats),
+        "avg_temp_tile": avg_temp_tile_payload(timeseries),
+    }
+
+    # Полный HTML «Журнала пакетов» — генерируется тем же Jinja-шаблоном, что и при
+    # серверном рендере; JS заменяет им только <section id="log-section">, поэтому
+    # графики (находящиеся вне этого блока) при автообновлении не затрагиваются.
+    log_html = templates.env.get_template("_log_table.html").render(
+        minutes=minutes, packet_type=type_, table_rows=table_rows
+    ).strip()
+
+    # Побайтовый разбор выбранного кадра (bytes + fields уже JSON-пригодны).
+    hexdump_payload = None
+    if hexdump is not None:
+        hexdump_payload = {"bytes": hexdump["bytes"], "fields": hexdump["fields"]}
+
+    selected_payload = None
+    if selected is not None:
+        selected_payload = {
+            "record_id": selected.get("record_id"),
+            "packet_type": selected.get("packet_type"),
+            "time": selected.get("_time"),
+            "has_raw_hex": bool(selected.get("raw_hex")),
+            "destination": selected.get("destination"),
+            "destination_ssid": selected.get("destination_ssid"),
+            "source": selected.get("source"),
+            "source_ssid": selected.get("source_ssid"),
+            "control": selected.get("control"),
+            "pid": selected.get("pid"),
+            "dataset_id": selected.get("dataset_id"),
+            "packet_num": selected.get("packet_num"),
+            "packet_total": selected.get("packet_total"),
+            "image_id": selected.get("image_id"),
+            "fragment_num": selected.get("fragment_num"),
+            "fragment_total": selected.get("fragment_total"),
+        }
+
+    return {
+        "refresh_seconds": REFRESH_SECONDS,
+        "minutes": minutes,
+        "packet_type": type_,
+        "stats": stats,
+        "timeseries": timeseries,
+        "images": images,
+        "log_html": log_html,
+        "selected": selected_payload,
+        "hexdump": hexdump_payload,
+        "charts": charts,
+    }
+
+
+@app.get("/api/dashboard")
+def api_dashboard(
+    minutes: int = Query(0, ge=0),
+    type: str = Query(""),
+    packet: int | None = Query(None),
+):
+    """JSON-данные всех панелей дашборда — источник частичного обновления UI.
+
+    Клиент (static/dashboard.js) получает этот ответ и перерисовывает панели и
+    графики Plotly без перезагрузки страницы и без HTML-фрагментов в URL.
+    """
+    minutes, type_, packet = _normalize_params(minutes, type, packet)
+    return JSONResponse(_dashboard_payload(minutes, type_, packet))
 
 
 @app.get("/data.json")
@@ -404,26 +497,18 @@ def data_json(
 def ingest(request: Request, hex_code: str = Form("")):
     """Приём нового 72-байтового кадра в HEX-виде: декодирование + запись в архив.
 
-    Для частичного (HTMX) запроса возвращает обновлённый фрагмент UI без перезагрузки страницы.
+    Обновление UI делает страница (автообновление через /api/dashboard), поэтому здесь —
+    только редирект на дашборд с выбранным пакетом; никаких partial-HTML ответов.
     """
-    params: dict[str, Any] = {"minutes": request.query_params.get("minutes", "0"),
-                              "type": request.query_params.get("type", "")}
-    # Фрагмент отдаём только реальному HTMX-запросу (HX-Request): при обычной отправке формы
-    # браузер должен получить полноценную страницу (иначе вместо неё отрисуется голый
-    # HTML-фрагмент без Plotly — «графики пропадут»).
-    is_htmx = request.headers.get("HX-Request") == "true"
     try:
-        decode_frame_result = ingest_hex(hex_code.strip(), DATABASE_PATH)
-        target = decode_frame_result.get("record_id")
+        result = ingest_hex(hex_code.strip(), DATABASE_PATH)
+        target = result.get("record_id")
     except ValueError as error:
-        if is_htmx:
-            return render_dashboard(_as_partial_get(request, error=str(error)))
-        return RedirectResponse(f"/?error={error}", status_code=303)
-    if is_htmx:
-        params["packet"] = target
-        return render_dashboard(_as_partial_get(request, packet=target))
-    query = {k: v for k, v in params.items() if v not in ("", None)}
-    query["packet"] = target
+        return RedirectResponse(f"/?error={quote(str(error))}", status_code=303)
+    query = {"minutes": request.query_params.get("minutes", "0"),
+             "type": request.query_params.get("type", ""),
+             "packet": target}
+    query = {k: v for k, v in query.items() if v not in ("", None)}
     return RedirectResponse(f"/?{urlencode(query)}#packet-{target}", status_code=303)
 
 

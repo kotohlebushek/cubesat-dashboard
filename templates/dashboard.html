@@ -5,12 +5,11 @@
   <title>CubeSat XXV — дашборд телеметрии</title>
   <link rel="stylesheet" href="/static/dashboard.css">
   <script src="/static/plotly.min.js" charset="utf-8"></script>
-  <script src="/static/htmx.min.js" defer></script>
 </head>
 <body>
 <header class="topbar">
   <div class="logo"><span class="sat">◉ CubeSat XXV</span> · Дашборд телеметрии</div>
-  <form class="controls" method="get" action="/" hx-get="/" hx-target="#dashboard-root" hx-swap="outerHTML">
+  <form class="controls" method="get" action="/">
     <label>Интервал:</label>
     <select name="minutes">
       {% for value, label in [(0,'Всё время'),(15,'15 минут'),(60,'1 час'),(240,'4 часа'),(1440,'24 часа')] %}
@@ -30,69 +29,11 @@
 {% include "_dashboard_content.html" %}
 
 <script>
-  // Перерисовка графиков после любой замены фрагментов UI (автообновление, выбор пакета, приём кадра).
-  // Каждый график лежит в стабильном контейнере .plot-holder, а его HTML (div + inline-скрипт
-  // Plotly.newPlot) хранится в <template>: вставляем содержимое шаблона в контейнер — браузер
-  // выполняет скрипт заново и график появляется снова. Вызывается из setInterval и htmx:after-swap.
-  function onDashboardRefresh(root) {
-    root = root || document;
-    // Инлайновые bootstrap-скрипты графиков после первой загрузки должны
-    // использовать этот хелпер (а не разворачивать <template> вручную).
-    window.__plotsBooted = true;
-    var holders = root.classList && root.classList.contains('plot-holder')
-      ? [root] : Array.prototype.slice.call(root.querySelectorAll('.plot-holder'));
-    holders.forEach(function (holder) {
-      var tpl = holder.querySelector('template');
-      if (!tpl) return;
-      holder.innerHTML = '';
-      holder.appendChild(tpl.content.cloneNode(true));
-    });
-  }
-  document.addEventListener('htmx:afterSwap', function (event) {
-    onDashboardRefresh(event.detail && event.detail.target ? event.detail.target : document);
-  });
-
-  // Страховка на случай, если браузер всё же получил partial-фрагмент как целую страницу
-  // (старый кэш сервера, прямой запрос без HX-Request): редирект на полную версию того же URL.
-  document.addEventListener('DOMContentLoaded', function () {
-    if (window.Plotly) return; // страница загружена штатно — ничего делать не нужно
-    var url = new URL(window.location.href);
-    if (url.searchParams.get('partial') === '1') {
-      url.searchParams.delete('partial');
-      window.location.replace(url.toString());
-    }
-  });
-
-  // Частичное автообновление UI: раз в REFRESH секунд запрашиваем только HTML-фрагмент
-  // панелей (GET /?partial=1 с текущими фильтрами) и заменяем <main id="dashboard-root">.
-  // Страница целиком НЕ перезагружается: сохраняются скролл и фокус форм.
-  (function () {
-    const REFRESH_MS = {{ refresh_seconds or 5 }} * 1000;
-    let busy = false;
-
-    async function refreshUI() {
-      if (busy || document.hidden) return;
-      busy = true;
-      try {
-        const url = new URL(window.location.href);
-        url.searchParams.set('partial', '1');
-        const resp = await fetch(url.toString());
-        if (!resp.ok) return;
-        const html = await resp.text();
-        const fresh = new DOMParser().parseFromString(html, 'text/html').querySelector('#dashboard-root');
-        const current = document.querySelector('#dashboard-root');
-        if (fresh && current) {
-          current.replaceWith(fresh);
-          onDashboardRefresh(document);
-        }
-      } catch (e) {
-        /* сеть недоступна — попробуем на следующем тике */
-      } finally {
-        busy = false;
-      }
-    }
-    setInterval(refreshUI, REFRESH_MS);
-  })();
+  // Серверное состояние дашборда: те же JSON-описания графиков, что отдаёт /api/dashboard.
+  // Клиент (static/dashboard.js) рисует их Plotly.newPlot в стабильных контейнерах и
+  // обновляет через Plotly.react по таймеру — без HTML-фрагментов в параметрах запроса.
+  window.__DASHBOARD__ = {{ dashboard_state | tojson }};
 </script>
+<script src="/static/dashboard.js" defer></script>
 </body>
 </html>
