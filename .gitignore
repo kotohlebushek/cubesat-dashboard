@@ -1,2 +1,3 @@
-# Database files
-telemetry.db
+# Python compiled files
+__pycache__/
+*.pyc

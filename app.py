@@ -212,7 +212,7 @@ def dashboard(
         selected_id=packet,
     )
     context["ingest_error"] = error
-    return templates.TemplateResponse("dashboard.html", context)
+    return templates.TemplateResponse(request, "dashboard.html", context)
 
 
 @app.get("/data.json")
