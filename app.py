@@ -335,17 +335,42 @@ def _as_partial_get(request: Request, **overrides: Any) -> Request:
 
 
 @app.get("/", response_class=HTMLResponse)
-def dashboard(
+def dashboard_page(
     request: Request,
     minutes: int = Query(0, ge=0, description="Интервал времени в минутах (0 = всё)"),
     type: str = Query("", description="Фильтр по типу пакета"),
     packet: int | None = Query(None, description="ID записи для hexdump-панели"),
     error: str = Query("", description="Сообщение об ошибке приёма кадра"),
 ):
+    return render_dashboard(request, minutes=minutes, type_=type, packet=packet, error=error)
+
+
+def render_dashboard(
+    request: Request,
+    minutes: Any = 0,
+    type_: Any = "",
+    packet: Any = None,
+    error: Any = "",
+) -> HTMLResponse:
+    """Рендер дашборда: полная страница либо фрагмент UI (только для HTMX-запросов).
+
+    Вызывается и напрямую из POST /ingest — поэтому параметры принимаются «как есть»
+    (строки из query_string допустимы) и нормализуются внутри функции.
+    """
+    try:
+        minutes = int(minutes or 0)
+    except (TypeError, ValueError):
+        minutes = 0
+    if isinstance(packet, str) and packet.isdigit():
+        packet = int(packet)
+    elif not isinstance(packet, int):
+        packet = None
+    type_ = "" if type_ is None else str(type_)
+    error = "" if error is None else str(error)
     context = dashboard_context(
         request,
         minutes=minutes if minutes else None,
-        packet_type=type or None,
+        packet_type=type_ or None,
         selected_id=packet,
     )
     context["ingest_error"] = error
@@ -392,11 +417,11 @@ def ingest(request: Request, hex_code: str = Form("")):
         target = decode_frame_result.get("record_id")
     except ValueError as error:
         if is_htmx:
-            return dashboard(_as_partial_get(request, error=str(error)))
+            return render_dashboard(_as_partial_get(request, error=str(error)))
         return RedirectResponse(f"/?error={error}", status_code=303)
     if is_htmx:
         params["packet"] = target
-        return dashboard(_as_partial_get(request, packet=target))
+        return render_dashboard(_as_partial_get(request, packet=target))
     query = {k: v for k, v in params.items() if v not in ("", None)}
     query["packet"] = target
     return RedirectResponse(f"/?{urlencode(query)}#packet-{target}", status_code=303)
