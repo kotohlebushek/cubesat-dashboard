@@ -39,9 +39,21 @@ def decode_callsign(value: bytes) -> str:
     return "".join(chr(byte >> 1) for byte in value).rstrip()
 
 
+def encode_ssid(value: int) -> int:
+    """Кодирует SSID AX.25 в байт адреса (сдвиг влево на один бит).
+
+    Спецификация XXV задаёт значения SSID непосредственно в байтовом виде
+    (0x60 — получатель, 0xE1 — отправитель), поэтому кодирование идемпотентно:
+    уже закодированный байт возвращается без изменений.
+    """
+    if value >= 0x60:
+        return value & 0xFF
+    return ((value & 0x0F) << 1) | 0x60
+
+
 def decode_ssid(value: int) -> int:
     """Извлекает SSID AX.25 из байта SSID."""
-    return (value >> 1) & 0x0F
+    return encode_ssid(value)
 
 
 def to_signed_byte(value: int) -> int:

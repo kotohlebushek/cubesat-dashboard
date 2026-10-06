@@ -134,8 +134,6 @@ def build_stats(packets: list[dict]) -> dict[str, Any]:
         "science_count": len(science),
         "image_count": len(images),
         "sources": sorted({p.get("source", "") for p in packets if p.get("source")}),
-        "overheat": sum(1 for p in science if p.get("engine_overheat")),
-        "undercool": sum(1 for p in science if p.get("engine_undercool")),
     }
     if latest:
         temps = latest.get("temperatures_c") or []
@@ -244,17 +242,19 @@ def build_table(packets: list[dict], limit: int = 50) -> list[dict[str, Any]]:
         if "temperatures_c" in packet:
             temps = packet["temperatures_c"]
             avg = round(sum(temps) / len(temps), 1) if temps else None
-            flags = []
-            if packet.get("engine_overheat"):
-                flags.append("перегрев")
-            if packet.get("engine_undercool"):
-                flags.append("переохлаждение")
-            row["detail"] = f"T̄ {avg} °C · двиг. 0x{packet.get('engine_state', 0):02X}" + (f" · {', '.join(flags)}" if flags else "")
-            row["status_color"] = COLORS["red"] if flags else COLORS["green"]
+            state = packet.get("engine_state", 0)
+            if state & 0x01:
+                engine_text = "двигатель: перегрев"
+            elif state & 0x02:
+                engine_text = "двигатель: переохлаждение"
+            else:
+                engine_text = "двигатель в норме"
+            row["detail"] = f"T̄ {avg} °C · {engine_text}"
+            row["status_color"] = COLORS["red"] if (state & 0x03) else COLORS["green"]
         elif "image_id" in packet:
             total = packet.get("fragment_total") or 0
             num = packet.get("fragment_num", 0)
-            row["detail"] = f"img #{packet['image_id']}: фрагмент {num + 1}/{total}"
+            row["detail"] = f"изображение №{packet['image_id']}: фрагмент {num + 1}/{total}"
             row["status_color"] = COLORS["blue"]
         rows.append(row)
         if len(rows) >= limit:
@@ -264,44 +264,56 @@ def build_table(packets: list[dict], limit: int = 50) -> list[dict[str, Any]]:
 
 FIELD_MAP = [
     ("0–5", "Адрес получателя", "destination", 0, 6, "#5794f2"),
-    ("6", "SSID получателя", "destination_ssid", 6, 7, "#82b5e8"),
+    ("6", "Адрес подстанций получателя", "destination_ssid", 6, 7, "#82b5e8"),
     ("7–12", "Позывной спутника", "source", 7, 13, "#73bf69"),
-    ("13", "SSID отправителя", "source_ssid", 13, 14, "#9ac488"),
-    ("14", "Контрольное поле", "control", 14, 15, "#8d9aa4"),
-    ("15", "ID протокола", "pid", 15, 16, "#b0bec5"),
+    ("13", "Адрес подстанций отправителя", "source_ssid", 13, 14, "#9ac488"),
+    ("14", "Поле управления", "control", 14, 15, "#8d9aa4"),
+    ("15", "Идентификатор протокола", "pid", 15, 16, "#b0bec5"),
     ("16", "Тип пакета (0x25)", "packet_type", 16, 17, "#ffcb57"),
     ("17", "Подтип пакета", "subtype_name", 17, 18, "#ffd173"),
 ]
 
 
+def fmt_hex_byte(value: Any) -> str:
+    """Форматирует байтовое поле как числовое значение с основанием 16 (0xNN)."""
+    return f"0x{value:02X}" if isinstance(value, int) else str(value)
+
+
 def build_hexdump(decoded: dict[str, Any]) -> dict[str, Any]:
-    """Hexdump-панель: байты кадра с выделением полей и таблицей разбора."""
+    """Панель постраничного разбора: байты кадра с выделением полей и таблицей разбора."""
     raw = decoded.get("raw_hex", "")
     tokens = raw.split()
     fields: list[dict[str, Any]] = []
     if "image_id" in decoded:
         fields = [
-            {"offset": "18–19", "label": "ID изображения", "value": decoded["image_id"], "start": 18, "end": 20, "color": "#ffa65c"},
+            {"offset": "18–19", "label": "Идентификатор изображения", "value": decoded["image_id"], "start": 18, "end": 20, "color": "#ffa65c"},
             {"offset": "20–21", "label": "Номер фрагмента", "value": decoded["fragment_num"], "start": 20, "end": 22, "color": "#e8a33d"},
             {"offset": "22–23", "label": "Всего фрагментов", "value": decoded["fragment_total"], "start": 22, "end": 24, "color": "#cc8038"},
             {"offset": "24–71", "label": "Данные изображения (48 байт)", "value": "…", "start": 24, "end": 72, "color": "#b877d9"},
         ]
     elif "dataset_id" in decoded:
         fields = [
-            {"offset": "18–19", "label": "ID набора данных", "value": decoded["dataset_id"], "start": 18, "end": 20, "color": "#ffa65c"},
+            {"offset": "18–19", "label": "Идентификатор набора данных", "value": decoded["dataset_id"], "start": 18, "end": 20, "color": "#ffa65c"},
             {"offset": "20", "label": "Номер пакета", "value": decoded["packet_num"], "start": 20, "end": 21, "color": "#e8a33d"},
             {"offset": "21", "label": "Всего пакетов", "value": decoded["packet_total"], "start": 21, "end": 22, "color": "#cc8038"},
-            {"offset": "22–27", "label": "Температуры T1–T6", "value": ", ".join(f"{t:+d}°C" for t in decoded["temperatures_c"]), "start": 22, "end": 28, "color": "#73bf69"},
+            {"offset": "22–27", "label": "Температуры датчиков T1–T6", "value": ", ".join(f"{t:+d}°C" for t in decoded["temperatures_c"]), "start": 22, "end": 28, "color": "#73bf69"},
             {"offset": "28", "label": "Состояние двигателя", "value": f"0x{decoded['engine_state']:02X}", "start": 28, "end": 29, "color": "#f2cc5f"},
         ]
         position = 29
         for drum in decoded.get("drums", []):
-            fields.append({"offset": str(position), "label": f"ID барабана №{drum['drum_id']}", "value": drum["drum_id"], "start": position, "end": position + 1, "color": "#56a6c4"})
-            fields.append({"offset": f"{position + 1}–{position + 20}", "label": f"Пробы барабана №{drum['drum_id']} (10×2 байта)", "value": ", ".join(map(str, drum["samples"])), "start": position + 1, "end": position + 21, "color": "#3e7d94"})
+            fields.append({"offset": str(position), "label": f"Идентификатор барабана №{drum['drum_id']}", "value": drum["drum_id"], "start": position, "end": position + 1, "color": "#56a6c4"})
+            fields.append({"offset": f"{position + 1}–{position + 20}", "label": f"Пробы барабана №{drum['drum_id']} (10 × 2 байта)", "value": ", ".join(map(str, drum["samples"])), "start": position + 1, "end": position + 21, "color": "#3e7d94"})
             position += 21
         fields.append({"offset": "71", "label": "Резерв", "value": f"0x{decoded.get('reserved_hex', '00')}", "start": 71, "end": 72, "color": "#8d9aa4"})
     header = [
-        {"offset": item[0], "label": item[1], "value": decoded.get(item[2], ""), "start": item[3], "end": item[4], "color": item[5]}
+        {
+            "offset": item[0],
+            "label": item[1],
+            "value": fmt_hex_byte(decoded.get(item[2], "")) if item[2].endswith(("_ssid", "pid", "control")) else decoded.get(item[2], ""),
+            "start": item[3],
+            "end": item[4],
+            "color": item[5],
+        }
         for item in FIELD_MAP
     ]
     return {"bytes": tokens, "fields": header + fields}

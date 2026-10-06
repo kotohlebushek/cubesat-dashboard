@@ -11,7 +11,7 @@
 <header class="topbar">
   <div class="logo"><span class="sat">◉ CubeSat XXV</span> · Дашборд телеметрии</div>
   <div class="subtitle">
-    кадр 72 байта · AX.25 UI · тип 0x25 · архив SQLite (telemetry.db)
+    кадр 72 байта · протокол пакетной связи · тип 0x25 · архив SQLite (telemetry.db)
     {% if stats.last_time %} · последний приём: {{ stats.last_time }} UTC{% endif %}
   </div>
   <form class="controls" method="get" action="/" hx-get="/" hx-target="#dashboard-root" hx-swap="outerHTML">
@@ -23,7 +23,7 @@
     </select>
     <label>Тип пакета:</label>
     <select name="type">
-      {% for value, label in [('','Все'),('XXV-01','XXV-01 · наука №1+№2'),('XXV-02','XXV-02 · наука №3'),('XXV-03','XXV-03 · изображение')] %}
+      {% for value, label in [('','Все'),('XXV-01','научные данные · барабаны №1 и №2'),('XXV-02','научные данные · барабан №3'),('XXV-03','изображение')] %}
       <option value="{{ value }}" {% if packet_type == value %}selected{% endif %}>{{ label }}</option>
       {% endfor %}
     </select>

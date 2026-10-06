@@ -157,6 +157,33 @@ def render_gauge_html(stats: dict) -> str:
     return figure.to_html(include_plotlyjs=False, full_html=False, div_id="engine-gauge")
 
 
+def render_temperatures_html(timeseries: dict) -> str:
+    """Сглаженная кривая температур T1–T6 по последнему сеансу (для строки обзора)."""
+    series_list = timeseries.get("tempSeries") or []
+    figure = go.Figure(layout=_base_layout(height=300))
+    has_points = False
+    for series in series_list:
+        points = series["points"]
+        if not points:
+            continue
+        has_points = True
+        last_value = points[-1]["y"]
+        figure.add_trace(
+            go.Scatter(
+                x=[p["x"] for p in points],
+                y=[p["y"] for p in points],
+                name=f'{series["name"]} &nbsp;<b>{last_value:+d} °C</b>',
+                mode="lines",
+                line=dict(color=series["color"], width=2, shape="spline", smoothing=0.3),
+                hovertemplate="%{y:+d} °C<extra>" + series["name"] + "</extra>",
+            )
+        )
+    figure.update_yaxes(title_text="Температура, °C", gridcolor=GRID_COLOR, zeroline=False)
+    figure.update_xaxes(title_text="Время приёма (UTC)", type="date", tickformat="%H:%M", gridcolor=GRID_COLOR)
+    figure.update_layout(showlegend=has_points, hovermode="x unified")
+    return figure.to_html(include_plotlyjs=False, full_html=False, div_id="temps-overview")
+
+
 def dashboard_context(
     request: Request,
     minutes: int | None = None,
@@ -181,6 +208,7 @@ def dashboard_context(
         "drums": render_timeseries_html(timeseries["drumSeries"], "Пробы барабанов, отсчёты"),
         "images": render_bargauge_html(images),
         "gauge": render_gauge_html(stats),
+        "temps_overview": render_temperatures_html(timeseries),
     }
 
     return {

@@ -1,18 +1,26 @@
 #!/usr/bin/env python3
-"""Генератор демонстрационных данных для дашборда CubeSat XXV.
+"""Генератор демонстрационных кадров телеметрии CubeSat XXV.
 
-Формирует синтетические 72-байтовые кадры телеметрии (XXV-01, XXV-02, XXV-03),
-декодирует их через decoder.py и складывает в SQLite-архив telemetry.db,
-имитируя проход спутника с интервалом ~15 секунд за последние N минут.
+Строго по таблице «СТРУКТУРА ПАКЕТА ДЛЯ ТИПА XXV» формирует 20 пакетов:
+  * 15 научных (8 × XXV-01 и 7 × XXV-02) — один 12-часовой сеанс, ID набора 0x04D2;
+  * 5 изображений (XXV-03) — два изображения: №0x0007 (3 фрагмента) и №0x0008 (2 фрагмента).
+
+Монотонность данных (обязательное требование): показатели не уменьшаются от
+пакета к пакету — температуры растут ступенями (шаг +1…+3 °C) либо стоят,
+пробы барабанов растут плавно (уровень только увеличивается, небольшой разброс
+допускается лишь между соседними пробами внутри одного пакета), состояние
+двигателя во всех пакетах — норма (0x00).
+
+Каждый кадр декодируется через decoder.py и сохраняется в SQLite-архив
+telemetry.db (таблица packet).
 
 Использование:
-    python seed_data.py [минут] [кол-во_кадров]
+    python seed_data.py
 """
 
 from __future__ import annotations
 
 import random
-import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -24,6 +32,17 @@ from decoder import (
     save_packet,
 )
 
+SEED = 2026_10_06
+SCIENCE_PACKETS = 15          # XXV-01 (барабаны №1+№2) и XXV-02 (барабан №3)
+IMAGE_PACKETS = 5             # XXV-03
+DATASET_ID = 0x04D2           # уникальный ID текущего 12-часового сеанса
+TOTAL_PER_SESSION = 20        # общее количество пакетов сеанса (поле 21 = 0x14)
+DESTINATION_SSID_BYTE = 0x60  # SSID получателя по таблице
+SOURCE_SSID_BYTE = 0xE1       # SSID отправителя по таблице
+PID_BYTE = 0xF0               # ID протокола по таблице
+TEMP_START_C = (-12, -9, -7, -4, -2, 1)   # стартовые T1–T6, дальше только рост
+DRUM_START = {1: 1800, 2: 2100, 3: 2400}  # стартовые уровни проб, дальше только рост
+
 
 def ax25_callsign(callsign: str, width: int = 6) -> bytes:
     """Кодирует позывной в AX.25: символы со сдвигом влево на один бит."""
@@ -31,119 +50,155 @@ def ax25_callsign(callsign: str, width: int = 6) -> bytes:
     return bytes((ord(char) << 1) & 0xFF for char in padded[:width])
 
 
-def build_science_frame(rng: random.Random, variant: str, packet_num: int, packet_total: int) -> bytes:
+class MonotonicSource:
+    """Источник монотонно невозубывающих показателей для всего сеанса."""
+
+    def __init__(self, rng: random.Random):
+        self.rng = rng
+        self.temps = list(TEMP_START_C)
+        self.levels = dict(DRUM_START)
+
+    def next_temperatures(self) -> list[int]:
+        """Температуры T1–T6: каждый датчик растёт ступенями (+1…+3 °C) либо стоит."""
+        grown = []
+        for value in self.temps:
+            step = self.rng.choice((0, 1, 1, 2, 2, 3)) if value < 30 else 0
+            grown.append(min(value + step, 40))
+        self.temps = grown
+        return list(grown)
+
+    def next_drum_samples(self, drum_id: int) -> list[int]:
+        """10 проб барабана: плавный рост уровня; внутри пакета — малый разброс."""
+        level = self.levels[drum_id]
+        level += self.rng.randint(25, 70)          # приращение уровня только положительное
+        self.levels[drum_id] = level
+        jitter = 0
+        samples = []
+        for _ in range(10):
+            jitter = max(-15, min(15, jitter + self.rng.randint(-8, 8)))
+            samples.append(max(0, min(65535, level + jitter)))
+        return samples
+
+
+def base_frame() -> bytearray:
+    """Заголовок AX.25 UI по таблице: смещения 0–15."""
     frame = bytearray(72)
-    frame[0:6] = ax25_callsign("AA")                      # адрес получателя
-    frame[6] = 0x60                                       # SSID получателя (сдвиг)
-    frame[7:13] = ax25_callsign("RS92S2")                 # позывной спутника
-    frame[13] = 0xE0                                      # SSID отправителя
-    frame[14] = 0x03                                      # control (UI)
-    frame[15] = 0xCF                                      # pid
-    frame[16] = 0x25                                      # тип XXV
-    frame[17] = 0x01                                      # подтип: наука
-    frame[18:20] = (42).to_bytes(2, "big")                # dataset id
-    frame[20] = packet_num
-    frame[21] = packet_total
-    # Temperatures T1..T6 as signed bytes with a slow diurnal drift.
-    base = rng.randint(-8, 12)
-    for index in range(6):
-        value = max(-40, min(60, base + rng.randint(-6, 6)))
-        frame[22 + index] = value & 0xFF
-    engine_state = 0x00
-    if rng.random() < 0.12:
-        engine_state |= 0x01                              # перегрев
-    if rng.random() < 0.08:
-        engine_state |= 0x02                              # переохлаждение
-    frame[28] = engine_state
+    frame[0:6] = ax25_callsign("BEACON")          # адрес получателя
+    frame[6] = DESTINATION_SSID_BYTE              # SSID получателя 0x60
+    frame[7:13] = ax25_callsign("RS92S2")         # позывной спутника
+    frame[13] = SOURCE_SSID_BYTE                  # SSID отправителя 0xE1
+    frame[14] = 0x03                              # контрольное поле (UI)
+    frame[15] = PID_BYTE                          # ID протокола 0xF0
+    frame[16] = 0x25                              # тип пакета XXV
+    return frame
+
+
+def build_science_frame(source: MonotonicSource, variant: str, packet_num: int) -> bytes:
+    """XXV-01 (температура, двигатель, барабаны №1 и №2) или XXV-02 (барабан №3)."""
+    frame = base_frame()
+    frame[17] = 0x01                              # подтип: научные данные
+    frame[18:20] = DATASET_ID.to_bytes(2, "big")  # ID набора данных (один сеанс)
+    frame[20] = packet_num                        # номер пакета
+    frame[21] = TOTAL_PER_SESSION                 # общее количество пакетов
+    for index, temp in enumerate(source.next_temperatures()):
+        frame[22 + index] = temp & 0xFF           # 6 измерений по 1 байту (знаковое)
+    frame[28] = 0x00                              # состояние двигателя: норма
     if variant == "XXV-01":
-        drum_ids = (1, 2)
-    else:
-        drum_ids = (3,)
-    slots = ((29, 30), (50, 51))
-    for (id_offset, samples_offset), drum_id in zip(slots, drum_ids):
-        frame[id_offset] = drum_id
-        level = rng.randint(1500, 3500)
-        for index in range(10):
-            sample = max(0, min(65535, level + rng.randint(-400, 400)))
-            frame[samples_offset + index * 2 : samples_offset + index * 2 + 2] = sample.to_bytes(2, "big")
-    if variant == "XXV-02":
-        # Барабан №2 отсутствует — его слот заполнен нулями.
-        frame[50:71] = bytes(21)
-    frame[71] = 0x00
+        frame[29] = 0x01                          # идентификатор барабана №1
+        for i, sample in enumerate(source.next_drum_samples(1)):
+            frame[30 + i * 2: 32 + i * 2] = sample.to_bytes(2, "big")
+        frame[50] = 0x02                          # идентификатор барабана №2
+        for i, sample in enumerate(source.next_drum_samples(2)):
+            frame[51 + i * 2: 53 + i * 2] = sample.to_bytes(2, "big")
+        frame[71] = 0x00                          # резерв
+    else:  # XXV-02
+        frame[29] = 0x03                          # идентификатор барабана №3
+        for i, sample in enumerate(source.next_drum_samples(3)):
+            frame[30 + i * 2: 32 + i * 2] = sample.to_bytes(2, "big")
+        frame[50:72] = bytes(22)                  # резерв 22 байта (смещения 50–71)
     return bytes(frame)
 
 
 def build_image_frame(rng: random.Random, image_id: int, fragment: int, total: int) -> bytes:
-    frame = bytearray(72)
-    frame[0:6] = ax25_callsign("AA")
-    frame[6] = 0x60
-    frame[7:13] = ax25_callsign("RS92S2")
-    frame[13] = 0xE0
-    frame[14] = 0x03
-    frame[15] = 0xCF
-    frame[16] = 0x25
-    frame[17] = 0x02                                      # подтип: изображение
-    frame[18:20] = image_id.to_bytes(2, "big")
-    frame[20:22] = fragment.to_bytes(2, "big")
-    frame[22:24] = total.to_bytes(2, "big")
-    for index in range(48):
+    """XXV-03: ID изображения, номер фрагмента 0…N−1, всего N фрагментов, 48 байт данных."""
+    frame = base_frame()
+    frame[17] = 0x02                              # подтип: изображение
+    frame[18:20] = image_id.to_bytes(2, "big")    # ID изображения
+    frame[20:22] = fragment.to_bytes(2, "big")    # номер фрагмента
+    frame[22:24] = total.to_bytes(2, "big")       # общее количество фрагментов
+    for index in range(48):                       # последовательный фрагмент изображения
         frame[24 + index] = rng.randint(0, 255)
     return bytes(frame)
 
 
-def backdate(database_path: Path, minutes_span: int, frames_with_offsets: list[tuple[bytes, timedelta]]) -> None:
-    """Переписывает received_at сгенерированных записей на правдоподобный проход спутника."""
+def build_session() -> list[tuple[bytes, timedelta]]:
+    """Собирает все 20 кадров сеанса с временными метками приёма (по возрастанию)."""
+    rng = random.Random(SEED)
+    source = MonotonicSource(rng)
+
+    variants = ["XXV-01", "XXV-02"] * 7 + ["XXV-01"]      # 8 × XXV-01, 7 × XXV-02
+    frames: list[tuple[str, bytes]] = [
+        (variant, build_science_frame(source, variant, packet_num=index + 1))
+        for index, variant in enumerate(variants)
+    ]
+    images = [(0x0007, 0, 3), (0x0007, 1, 3), (0x0007, 2, 3), (0x0008, 0, 2), (0x0008, 1, 2)]
+    frames.extend(("XXV-03", build_image_frame(rng, *image)) for image in images)
+
+    # Интервалы приёма 3–7 минут; сеанс заканчивается «сейчас».
+    gaps = [rng.randint(3, 7) for _ in frames]
+    total_minutes = sum(gaps)
+    moments: list[tuple[bytes, timedelta]] = []
+    clock = total_minutes
+    now = datetime.now(timezone.utc)
+    for (variant, frame), gap in zip(frames, gaps):
+        clock -= gap
+        moments.append((frame, now - timedelta(minutes=clock)))
+    return moments
+
+
+def reset_database(database_path: Path) -> None:
+    """Пересоздаёт архив, чтобы в нём лежали ровно 20 пакетов нового сеанса."""
+    if database_path.exists():
+        database_path.unlink()
     database = SqliteDatabase(database_path)
     database.connect(reuse_if_open=True)
     try:
-        now = datetime.now(timezone.utc)
-        rows = database.execute_sql("SELECT id FROM packet ORDER BY id").fetchall()
-        for (record,), (frame, offset) in zip(rows, frames_with_offsets):
-            moment = now - offset
-            database.execute_sql(
-                "UPDATE packet SET received_at = ? WHERE id = ?",
-                [moment.strftime("%Y-%m-%d %H:%M:%S.%f"), record],
+        database.execute_sql(
+            """
+            CREATE TABLE IF NOT EXISTS packet (
+                id INTEGER PRIMARY KEY,
+                packet_type VARCHAR(6) NOT NULL,
+                source VARCHAR(6) NOT NULL,
+                destination VARCHAR(6) NOT NULL,
+                received_at DATETIME NOT NULL,
+                decoded_json VARCHAR NOT NULL,
+                raw_frame BLOB
             )
+            """
+        )
     finally:
         database.close()
 
 
 def main() -> int:
-    minutes_span = int(sys.argv[1]) if len(sys.argv) > 1 else 120
-    seed = int(sys.argv[2]) if len(sys.argv) > 2 else 25
-    rng = random.Random(seed)
     database_path = DEFAULT_DATABASE
-    if database_path.exists():
-        database_path.unlink()
-
-    frames: list[tuple[bytes, timedelta]] = []
-    step_seconds = max(10, minutes_span * 60 // 90)
-    clock = 0
-    image_fragments = {7: 0, 8: 0}
-    while clock < minutes_span * 60:
-        offset = timedelta(seconds=minutes_span * 60 - clock)
-        roll = rng.random()
-        if roll < 0.55:
-            variant = "XXV-01" if rng.random() < 0.65 else "XXV-02"
-            frame = build_science_frame(rng, variant, packet_num=rng.randint(1, 20), packet_total=20)
-        elif roll < 0.75:
-            image_id = 7 if rng.random() < 0.6 else 8
-            total = 12 if image_id == 7 else 9
-            fragment = image_fragments[image_id] % total
-            image_fragments[image_id] += 1
-            frame = build_image_frame(rng, image_id, fragment, total)
-        else:
-            frame = build_science_frame(rng, "XXV-01", packet_num=rng.randint(1, 20), packet_total=20)
-        frames.append((frame, offset))
-        clock += step_seconds + rng.randint(-3, 6)
-
+    reset_database(database_path)
     saved = 0
-    for frame, _offset in frames:
+    for frame, moment in build_session():
         decoded = decode_frame(frame)
-        save_packet(database_path, decoded, frame)
+        record_id = save_packet(database_path, decoded, frame)
+        database = SqliteDatabase(database_path)
+        database.connect(reuse_if_open=True)
+        try:
+            database.execute_sql(
+                "UPDATE packet SET received_at = ? WHERE id = ?",
+                [moment.strftime("%Y-%m-%d %H:%M:%S.%f"), record_id],
+            )
+        finally:
+            database.close()
         saved += 1
-    backdate(database_path, minutes_span, frames)
-    print(f"Сгенерировано и сохранено кадров: {saved} → {database_path}")
+    science = sum(1 for f, _ in build_session() if f[17] == 0x01)
+    print(f"Записано пакетов: {saved} (научных: {science}, изображений: {saved - science}) → {database_path}")
     return 0
 
 
