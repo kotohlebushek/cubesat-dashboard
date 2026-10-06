@@ -13,6 +13,7 @@ decoder.py (таблица packet).
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlencode
@@ -70,6 +71,31 @@ def _base_layout(height: int = 340) -> go.Layout:
     )
 
 
+def _slug(text: str) -> str:
+    """Стабильный ASCII-идентификатор из русского заголовка (для div_id графика)."""
+    TRANSLIT = {
+        "а": "a", "б": "b", "в": "v", "г": "g", "д": "d", "е": "e", "ё": "e", "ж": "zh",
+        "з": "z", "и": "i", "й": "y", "к": "k", "л": "l", "м": "m", "н": "n", "о": "o",
+        "п": "p", "р": "r", "с": "s", "т": "t", "у": "u", "ф": "f", "х": "kh", "ц": "ts",
+        "ч": "ch", "ш": "sh", "щ": "sch", "ъ": "", "ы": "y", "ь": "", "э": "e", "ю": "yu", "я": "ya",
+    }
+    latin = "".join(TRANSLIT.get(ch, ch) for ch in text.lower())
+    cleaned = "".join(ch if ch.isalnum() else "-" for ch in latin)
+    return re.sub(r"-+", "-", cleaned).strip("-")
+
+
+def _fig_to_html(figure: "go.Figure", div_id: str) -> str:
+    """HTML-фрагмент графика Plotly.
+
+    Контейнер всегда имеет стабильный div_id, а его содержимое (div + inline-скрипт
+    Plotly.newPlot) завёрнуто в <template>. После любой замены фрагментов UI
+    (автообновление / выбор пакета) скрипт on-dashboard-refresh заново вставляет
+    содержимое шаблона в контейнер — графики перерисовываются и не «пропадают».
+    """
+    inner = figure.to_html(include_plotlyjs=False, full_html=False, div_id=div_id)
+    return f'<div id="{div_id}-holder" class="plot-holder"><template>{inner}</template></div>'
+
+
 def render_timeseries_html(series_list: list[dict], ytitle: str) -> str:
     """Timeseries-панель (Grafana): линии по времени приёма + легенда с текущими значениями."""
     figure = go.Figure(layout=_base_layout())
@@ -90,7 +116,7 @@ def render_timeseries_html(series_list: list[dict], ytitle: str) -> str:
         )
     figure.update_yaxes(title_text=ytitle)
     figure.update_xaxes(title_text="Время приёма (UTC)", type="date", tickformat="%H:%M:%S")
-    return figure.to_html(include_plotlyjs=False, full_html=False, div_id=f"ts{abs(hash(ytitle))}")
+    return _fig_to_html(figure, "ts-" + _slug(ytitle))
 
 
 def render_bargauge_html(images: list[dict]) -> str:
@@ -118,43 +144,48 @@ def render_bargauge_html(images: list[dict]) -> str:
         figure.update_xaxes(range=[0, 110], title_text="Собрано, %", gridcolor=GRID_COLOR)
         figure.update_yaxes(gridcolor="rgba(0,0,0,0)")
     figure.update_layout(bargap=0.35)
-    return figure.to_html(include_plotlyjs=False, full_html=False, div_id="image-bargauge")
+    return _fig_to_html(figure, "image-bargauge")
 
 
-def render_gauge_html(stats: dict) -> str:
-    """Gauge-панель (Grafana): состояние двигателя по последнему научному пакету."""
-    state = stats.get("engine_state")
+def render_engine_state_html(stats: dict) -> str:
+    """Плитка состояния двигателя (как раньше — вместо gauge-панели)."""
     if stats.get("engine_overheat"):
-        value, label = 100, "ПЕРЕГРЕВ"
+        cls, label = "status-bad", "перегрев"
     elif stats.get("engine_undercool"):
-        value, label = 0, "ПЕРЕООХЛАЖДЕНИЕ"
+        cls, label = "status-warn", "переохлаждение"
     else:
-        value, label = 50, "НОРМА"
-    figure = go.Figure(
-        go.Indicator(
-            mode="gauge",
-            value=value,
-            gauge={
-                "axis": {"range": [0, 100], "tickwidth": 1, "tickvals": [0, 50, 100], "ticktext": ["ХОЛОД", "НОРМА", "ЖАР"]},
-                "bar": {"color": "#d1d5da", "thickness": 0.25},
-                "bgcolor": "#1a1c20",
-                "borderwidth": 0,
-                "steps": [
-                    {"range": [0, 33], "color": "#2a3f5f"},
-                    {"range": [33, 66], "color": "#2e3832"},
-                    {"range": [66, 100], "color": "#4d2a2e"},
-                ],
-                "threshold": {
-                    "line": {"color": "#d1d5da", "width": 3},
-                    "thickness": 0.85,
-                    "value": value,
-                },
-            },
-            title={"text": f"Двигатель: {label}<br><span style='font-size:11px;color:#8d9aa4'>состояние 0x{state:02X}</span>" if isinstance(state, int) else f"Двигатель: {label}"},
+        cls, label = "status-ok", "в норме"
+    state = stats.get("engine_state")
+    unit = f'<div class="unit">состояние 0x{state:02X}</div>' if isinstance(state, int) else ""
+    return f'<div class="stat"><div class="value {cls}" style="font-size:22px;">{label}</div><div class="label">Двигатель</div>{unit}</div>'
+
+
+def render_avg_temperature_html(timeseries: dict) -> str:
+    """График среднеарифметической температуры по сеансу (аналог прежней панели двигателя)."""
+    series = timeseries.get("avgTempSeries") or {}
+    points = series.get("points") or []
+    figure = go.Figure(layout=_base_layout(height=300))
+    if points:
+        last_value = points[-1]["y"]
+        figure.add_trace(
+            go.Scatter(
+                x=[p["x"] for p in points],
+                y=[p["y"] for p in points],
+                name=f'Средняя &nbsp;<b>{last_value} °C</b>',
+                mode="lines+markers",
+                line=dict(color=series["color"], width=2, shape="spline", smoothing=0.3),
+                marker=dict(size=6, color=series["color"]),
+                fill="tozeroy",
+                fillcolor="rgba(115, 191, 105, 0.12)",
+                hovertemplate="%{y:.1f} °C<extra>Средняя</extra>",
+            )
         )
-    )
-    figure.update_layout(template=PLOTLY_TEMPLATE, height=230, margin=dict(l=30, r=30, t=70, b=20), paper_bgcolor=PAPER_BG)
-    return figure.to_html(include_plotlyjs=False, full_html=False, div_id="engine-gauge")
+    else:
+        figure.add_annotation(text="Нет научных пакетов в выборке", showarrow=False, font=dict(color="#8d9aa4"))
+    figure.update_yaxes(title_text="Температура, °C", gridcolor=GRID_COLOR, zeroline=False)
+    figure.update_xaxes(title_text="Время приёма (UTC)", type="date", tickformat="%H:%M", gridcolor=GRID_COLOR)
+    figure.update_layout(hovermode="x unified")
+    return _fig_to_html(figure, "avg-temp")
 
 
 def render_temperatures_html(timeseries: dict) -> str:
@@ -168,20 +199,21 @@ def render_temperatures_html(timeseries: dict) -> str:
             continue
         has_points = True
         last_value = points[-1]["y"]
+        value_text = f"{last_value:+d} °C" if isinstance(last_value, int) else f"{last_value} °C"
         figure.add_trace(
             go.Scatter(
                 x=[p["x"] for p in points],
                 y=[p["y"] for p in points],
-                name=f'{series["name"]} &nbsp;<b>{last_value:+d} °C</b>',
+                name=f'{series["name"]} &nbsp;<b>{value_text}</b>',
                 mode="lines",
                 line=dict(color=series["color"], width=2, shape="spline", smoothing=0.3),
-                hovertemplate="%{y:+d} °C<extra>" + series["name"] + "</extra>",
+                hovertemplate="%{y} °C<extra>" + series["name"] + "</extra>",
             )
         )
     figure.update_yaxes(title_text="Температура, °C", gridcolor=GRID_COLOR, zeroline=False)
     figure.update_xaxes(title_text="Время приёма (UTC)", type="date", tickformat="%H:%M", gridcolor=GRID_COLOR)
     figure.update_layout(showlegend=has_points, hovermode="x unified")
-    return figure.to_html(include_plotlyjs=False, full_html=False, div_id="temps-overview")
+    return _fig_to_html(figure, "temps-overview")
 
 
 def dashboard_context(
@@ -207,7 +239,8 @@ def dashboard_context(
         "temps": render_timeseries_html(timeseries["tempSeries"], "Температура, °C"),
         "drums": render_timeseries_html(timeseries["drumSeries"], "Пробы барабанов, отсчёты"),
         "images": render_bargauge_html(images),
-        "gauge": render_gauge_html(stats),
+        "engine_state": render_engine_state_html(stats),
+        "avg_temp": render_avg_temperature_html(timeseries),
         "temps_overview": render_temperatures_html(timeseries),
     }
 

@@ -1,0 +1,2882 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>CubeSat XXV — дашборд телеметрии</title>
+  <link rel="stylesheet" href="/static/dashboard.css">
+  <script src="/static/plotly.min.js" charset="utf-8"></script>
+  <script src="/static/htmx.min.js" defer></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="logo"><span class="sat">◉ CubeSat XXV</span> · Дашборд телеметрии</div>
+  <form class="controls" method="get" action="/" hx-get="/" hx-target="#dashboard-root" hx-swap="outerHTML">
+    <label>Интервал:</label>
+    <select name="minutes">
+      
+      <option value="0" selected>Всё время</option>
+      
+      <option value="15" >15 минут</option>
+      
+      <option value="60" >1 час</option>
+      
+      <option value="240" >4 часа</option>
+      
+      <option value="1440" >24 часа</option>
+      
+    </select>
+    <label>Тип пакета:</label>
+    <select name="type">
+      
+      <option value="" selected>Все</option>
+      
+      <option value="XXV-01" >научные данные · барабаны №1 и №2</option>
+      
+      <option value="XXV-02" >научные данные · барабан №3</option>
+      
+      <option value="XXV-03" >изображение</option>
+      
+    </select>
+    <button class="btn secondary" type="submit">Применить</button>
+  </form>
+</header>
+
+
+<main id="dashboard-root">
+  <!-- ═══════════ Раздел: Обзор ═══════════ -->
+  <div class="row-title">Обзор сеанса связи</div>
+  <div class="grid cols-3">
+    <div class="panel stat">
+      <div class="value status-info">20</div>
+      <div class="label">Принято пакетов</div>
+    </div>
+    <div class="panel stat">
+      <div class="value status-ok">15</div>
+      <div class="label">Научных пакетов</div>
+    </div>
+    <div class="panel stat">
+      <div class="value status-neutral">5</div>
+      <div class="label">Пакетов изображений</div>
+    </div>
+    <div class="panel">
+      <div class="stat"><div class="value status-ok" style="font-size:22px;">в норме</div><div class="label">Двигатель</div><div class="unit">состояние 0x00</div></div>
+    </div>
+    <div class="panel stat">
+      <div class="value status-neutral" style="font-size:18px; padding-top:8px;">RS92S2</div>
+      <div class="label">Борт (позывной)</div>
+    </div>
+    
+    <div class="panel stat">
+      <div class="value status-neutral" style="font-size:18px; padding-top:8px;">2026-10-06 10:02:57</div>
+      <div class="label">Последний приём, UTC</div>
+    </div>
+    
+  </div>
+
+  <!-- ═══════════ Раздел: Тепловой контроль ═══════════ -->
+  <div class="row-title">Тепловой контроль · по последнему научному пакету XXV-01</div>
+  <div class="grid cols-4">
+    <div class="panel">
+      <h3>Температуры датчиков T1–T6, °C</h3>
+      
+      <div class="grid cols-3" style="gap:6px;">
+        
+        <div class="stat">
+          <div class="value" style="font-size:22px; color:#73bf69;">
+            +8</div>
+          <div class="label">T1</div>
+        </div>
+        
+        <div class="stat">
+          <div class="value" style="font-size:22px; color:#73bf69;">
+            +8</div>
+          <div class="label">T2</div>
+        </div>
+        
+        <div class="stat">
+          <div class="value" style="font-size:22px; color:#73bf69;">
+            +17</div>
+          <div class="label">T3</div>
+        </div>
+        
+        <div class="stat">
+          <div class="value" style="font-size:22px; color:#73bf69;">
+            +20</div>
+          <div class="label">T4</div>
+        </div>
+        
+        <div class="stat">
+          <div class="value" style="font-size:22px; color:#73bf69;">
+            +20</div>
+          <div class="label">T5</div>
+        </div>
+        
+        <div class="stat">
+          <div class="value" style="font-size:22px; color:#73bf69;">
+            +24</div>
+          <div class="label">T6</div>
+        </div>
+        
+      </div>
+      
+    </div>
+    <div class="panel">
+      <h3>Сводка температур</h3>
+      <div class="grid cols-3" style="gap:6px;">
+        <div class="stat"><div class="value status-ok" style="font-size:24px;">16.2</div><div class="label">среднее °C</div></div>
+        <div class="stat"><div class="value status-warn" style="font-size:24px;">24</div><div class="label">наибольшая °C</div></div>
+        <div class="stat"><div class="value status-info" style="font-size:24px;">8</div><div class="label">наименьшая °C</div></div>
+      </div>
+    </div>
+    <div class="panel" style="grid-column: span 2;">
+      <h3>Среднеарифметическая температура за сеанс</h3>
+      <div id="avg-temp-holder" class="plot-holder"><template><div style="height:300px; width:100%;">                            <div id="avg-temp" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script>                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("avg-temp")) {                    Plotly.newPlot(                        "avg-temp",                        [{"fill":"tozeroy","fillcolor":"rgba(115, 191, 105, 0.12)","hovertemplate":"%{y:.1f} \u00b0C\u003cextra\u003e\u0421\u0440\u0435\u0434\u043d\u044f\u044f\u003c\u002fextra\u003e","line":{"color":"#73bf69","shape":"spline","smoothing":0.3,"width":2},"marker":{"color":"#73bf69","size":6},"mode":"lines+markers","name":"\u0421\u0440\u0435\u0434\u043d\u044f\u044f &nbsp;\u003cb\u003e16.2 \u00b0C\u003c\u002fb\u003e","x":[1791276417904,1791276657904,1791277077904,1791277377904,1791277557904,1791277797904,1791278217904,1791278397904,1791278757904,1791279177904,1791279357904,1791279777904,1791280197904,1791280617904,1791280977904],"y":[-4.0,-2.5,-1.5,-0.5,1.3,3.0,4.7,6.2,7.3,9.0,10.2,11.3,13.3,15.3,16.2],"type":"scatter"}],                        {"font":{"color":"#d1d5da","size":12},"height":300,"hovermode":"x unified","legend":{"bgcolor":"rgba(0,0,0,0)","orientation":"h","x":0,"xanchor":"left","y":1.02,"yanchor":"bottom"},"margin":{"b":40,"l":55,"r":15,"t":25},"paper_bgcolor":"#1a1c20","plot_bgcolor":"#1a1c20","template":{"data":{"barpolar":[{"marker":{"line":{"color":"rgb(17,17,17)","width":0.5},"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"barpolar"}],"bar":[{"error_x":{"color":"#f2f5fa"},"error_y":{"color":"#f2f5fa"},"marker":{"line":{"color":"rgb(17,17,17)","width":0.5},"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"bar"}],"carpet":[{"aaxis":{"endlinecolor":"#A2B1C6","gridcolor":"#506784","linecolor":"#506784","minorgridcolor":"#506784","startlinecolor":"#A2B1C6"},"baxis":{"endlinecolor":"#A2B1C6","gridcolor":"#506784","linecolor":"#506784","minorgridcolor":"#506784","startlinecolor":"#A2B1C6"},"type":"carpet"}],"choropleth":[{"colorbar":{"outlinewidth":0,"ticks":""},"type":"choropleth"}],"contourcarpet":[{"colorbar":{"outlinewidth":0,"ticks":""},"type":"contourcarpet"}],"contour":[{"colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"type":"contour"}],"heatmap":[{"colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"type":"heatmap"}],"histogram2dcontour":[{"colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"type":"histogram2dcontour"}],"histogram2d":[{"colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"type":"histogram2d"}],"histogram":[{"marker":{"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"histogram"}],"mesh3d":[{"colorbar":{"outlinewidth":0,"ticks":""},"type":"mesh3d"}],"parcoords":[{"line":{"colorbar":{"outlinewidth":0,"ticks":""}},"type":"parcoords"}],"pie":[{"automargin":true,"type":"pie"}],"scatter3d":[{"line":{"colorbar":{"outlinewidth":0,"ticks":""}},"marker":{"colorbar":{"outlinewidth":0,"ticks":""}},"type":"scatter3d"}],"scattercarpet":[{"marker":{"colorbar":{"outlinewidth":0,"ticks":""}},"type":"scattercarpet"}],"scattergeo":[{"marker":{"colorbar":{"outlinewidth":0,"ticks":""}},"type":"scattergeo"}],"scattergl":[{"marker":{"line":{"color":"#283442"}},"type":"scattergl"}],"scattermap":[{"marker":{"colorbar":{"outlinewidth":0,"ticks":""}},"type":"scattermap"}],"scatterpolargl":[{"marker":{"colorbar":{"outlinewidth":0,"ticks":""}},"type":"scatterpolargl"}],"scatterpolar":[{"marker":{"colorbar":{"outlinewidth":0,"ticks":""}},"type":"scatterpolar"}],"scatter":[{"marker":{"line":{"color":"#283442"}},"type":"scatter"}],"scatterternary":[{"marker":{"colorbar":{"outlinewidth":0,"ticks":""}},"type":"scatterternary"}],"surface":[{"colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"type":"surface"}],"table":[{"cells":{"fill":{"color":"#506784"},"line":{"color":"rgb(17,17,17)"}},"header":{"fill":{"color":"#2a3f5f"},"line":{"color":"rgb(17,17,17)"}},"type":"table"}]},"layout":{"annotationdefaults":{"arrowcolor":"#f2f5fa","arrowhead":0,"arrowwidth":1},"autotypenumbers":"strict","coloraxis":{"colorbar":{"outlinewidth":0,"ticks":""}},"colorscale":{"diverging":[[0,"#8e0152"],[0.1,"#c51b7d"],[0.2,"#de77ae"],[0.3,"#f1b6da"],[0.4,"#fde0ef"],[0.5,"#f7f7f7"],[0.6,"#e6f5d0"],[0.7,"#b8e186"],[0.8,"#7fbc41"],[0.9,"#4d9221"],[1,"#276419"]],"sequential":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"sequentialminus":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]},"colorway":["#636efa","#EF553B","#00cc96","#ab63fa","#FFA15A","#19d3f3","#FF6692","#B6E880","#FF97FF","#FECB52"],"font":{"color":"#f2f5fa"},"geo":{"bgcolor":"rgb(17,17,17)","lakecolor":"rgb(17,17,17)","landcolor":"rgb(17,17,17)","showlakes":true,"showland":true,"subunitcolor":"#506784"},"hoverlabel":{"align":"left"},"hovermode":"closest","paper_bgcolor":"rgb(17,17,17)","plot_bgcolor":"rgb(17,17,17)","polar":{"angularaxis":{"gridcolor":"#506784","linecolor":"#506784","ticks":""},"bgcolor":"rgb(17,17,17)","radialaxis":{"gridcolor":"#506784","linecolor":"#506784","ticks":""}},"scene":{"xaxis":{"backgroundcolor":"rgb(17,17,17)","gridcolor":"#506784","gridwidth":2,"linecolor":"#506784","showbackground":true,"ticks":"","zerolinecolor":"#C8D4E3"},"yaxis":{"backgroundcolor":"rgb(17,17,17)","gridcolor":"#506784","gridwidth":2,"linecolor":"#506784","showbackground":true,"ticks":"","zerolinecolor":"#C8D4E3"},"zaxis":{"backgroundcolor":"rgb(17,17,17)","gridcolor":"#506784","gridwidth":2,"linecolor":"#506784","showbackground":true,"ticks":"","zerolinecolor":"#C8D4E3"}},"shapedefaults":{"line":{"color":"#f2f5fa"}},"sliderdefaults":{"bgcolor":"#C8D4E3","bordercolor":"rgb(17,17,17)","borderwidth":1,"tickwidth":0},"ternary":{"aaxis":{"gridcolor":"#506784","linecolor":"#506784","ticks":""},"baxis":{"gridcolor":"#506784","linecolor":"#506784","ticks":""},"bgcolor":"rgb(17,17,17)","caxis":{"gridcolor":"#506784","linecolor":"#506784","ticks":""}},"title":{"x":0.05},"updatemenudefaults":{"bgcolor":"#506784","borderwidth":0},"xaxis":{"automargin":true,"gridcolor":"#283442","linecolor":"#506784","ticks":"","title":{"standoff":15},"zerolinecolor":"#283442","zerolinewidth":2},"yaxis":{"automargin":true,"gridcolor":"#283442","linecolor":"#506784","ticks":"","title":{"standoff":15},"zerolinecolor":"#283442","zerolinewidth":2}}},"xaxis":{"gridcolor":"#2d3139","zeroline":false,"title":{"text":"\u0412\u0440\u0435\u043c\u044f \u043f\u0440\u0438\u0451\u043c\u0430 (UTC)"},"type":"date","tickformat":"%H:%M"},"yaxis":{"gridcolor":"#2d3139","zeroline":false,"title":{"text":"\u0422\u0435\u043c\u043f\u0435\u0440\u0430\u0442\u0443\u0440\u0430, \u00b0C"}}},                        {"responsive": true}                    )                };            </script>        </div></template></div>
+    </div>
+  </div>
+
+  <!-- ═══════════ Раздел: Динамика параметров ═══════════ -->
+  <div class="row-title">Динамика параметров · время приёма</div>
+  <div class="grid cols-2">
+    <div class="panel">
+      <h3>Температуры датчиков T1–T6</h3>
+      <div id="ts-temperatura-c-holder" class="plot-holder"><template><div style="height:340px; width:100%;">                            <div id="ts-temperatura-c" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script>                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("ts-temperatura-c")) {                    Plotly.newPlot(                        "ts-temperatura-c",                        [{"line":{"color":"#73bf69","width":2},"marker":{"color":"#73bf69","size":5},"mode":"lines+markers","name":"\u0421\u0440\u0435\u0434\u043d\u044f\u044f \u0442\u0435\u043c\u043f\u0435\u0440\u0430\u0442\u0443\u0440\u0430 &nbsp;\u003cb\u003e16.2\u003c\u002fb\u003e","x":[1791276417904,1791276657904,1791277077904,1791277377904,1791277557904,1791277797904,1791278217904,1791278397904,1791278757904,1791279177904,1791279357904,1791279777904,1791280197904,1791280617904,1791280977904],"y":[-4.0,-2.5,-1.5,-0.5,1.3,3.0,4.7,6.2,7.3,9.0,10.2,11.3,13.3,15.3,16.2],"type":"scatter"},{"line":{"color":"#5794f2","width":2},"marker":{"color":"#5794f2","size":5},"mode":"lines+markers","name":"T1 &nbsp;\u003cb\u003e8\u003c\u002fb\u003e","x":[1791276417904,1791276657904,1791277077904,1791277377904,1791277557904,1791277797904,1791278217904,1791278397904,1791278757904,1791279177904,1791279357904,1791279777904,1791280197904,1791280617904,1791280977904],"y":[-10,-9,-8,-7,-4,-2,0,0,1,4,4,4,7,7,8],"type":"scatter"},{"line":{"color":"#73bf69","width":2},"marker":{"color":"#73bf69","size":5},"mode":"lines+markers","name":"T2 &nbsp;\u003cb\u003e8\u003c\u002fb\u003e","x":[1791276417904,1791276657904,1791277077904,1791277377904,1791277557904,1791277797904,1791278217904,1791278397904,1791278757904,1791279177904,1791279357904,1791279777904,1791280197904,1791280617904,1791280977904],"y":[-9,-6,-5,-3,-1,-1,-1,0,0,1,1,3,5,8,8],"type":"scatter"},{"line":{"color":"#ffa65c","width":2},"marker":{"color":"#ffa65c","size":5},"mode":"lines+markers","name":"T3 &nbsp;\u003cb\u003e17\u003c\u002fb\u003e","x":[1791276417904,1791276657904,1791277077904,1791277377904,1791277557904,1791277797904,1791278217904,1791278397904,1791278757904,1791279177904,1791279357904,1791279777904,1791280197904,1791280617904,1791280977904],"y":[-4,-1,-1,-1,1,3,6,7,9,10,12,12,13,15,17],"type":"scatter"},{"line":{"color":"#ffcb57","width":2},"marker":{"color":"#ffcb57","size":5},"mode":"lines+markers","name":"T4 &nbsp;\u003cb\u003e20\u003c\u002fb\u003e","x":[1791276417904,1791276657904,1791277077904,1791277377904,1791277557904,1791277797904,1791278217904,1791278397904,1791278757904,1791279177904,1791279357904,1791279777904,1791280197904,1791280617904,1791280977904],"y":[-3,-1,1,2,4,6,8,10,11,13,13,15,17,20,20],"type":"scatter"},{"line":{"color":"#b877d9","width":2},"marker":{"color":"#b877d9","size":5},"mode":"lines+markers","name":"T5 &nbsp;\u003cb\u003e20\u003c\u002fb\u003e","x":[1791276417904,1791276657904,1791277077904,1791277377904,1791277557904,1791277797904,1791278217904,1791278397904,1791278757904,1791279177904,1791279357904,1791279777904,1791280197904,1791280617904,1791280977904],"y":[-1,-1,1,1,1,3,4,7,9,10,13,15,18,20,20],"type":"scatter"},{"line":{"color":"#56a6c4","width":2},"marker":{"color":"#56a6c4","size":5},"mode":"lines+markers","name":"T6 &nbsp;\u003cb\u003e24\u003c\u002fb\u003e","x":[1791276417904,1791276657904,1791277077904,1791277377904,1791277557904,1791277797904,1791278217904,1791278397904,1791278757904,1791279177904,1791279357904,1791279777904,1791280197904,1791280617904,1791280977904],"y":[3,3,3,5,7,9,11,13,14,16,18,19,20,22,24],"type":"scatter"}],                        {"font":{"color":"#d1d5da","size":12},"height":340,"hovermode":"x unified","legend":{"bgcolor":"rgba(0,0,0,0)","orientation":"h","x":0,"xanchor":"left","y":1.02,"yanchor":"bottom"},"margin":{"b":40,"l":55,"r":15,"t":25},"paper_bgcolor":"#1a1c20","plot_bgcolor":"#1a1c20","template":{"data":{"barpolar":[{"marker":{"line":{"color":"rgb(17,17,17)","width":0.5},"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"barpolar"}],"bar":[{"error_x":{"color":"#f2f5fa"},"error_y":{"color":"#f2f5fa"},"marker":{"line":{"color":"rgb(17,17,17)","width":0.5},"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"bar"}],"carpet":[{"aaxis":{"endlinecolor":"#A2B1C6","gridcolor":"#506784","linecolor":"#506784","minorgridcolor":"#506784","startlinecolor":"#A2B1C6"},"baxis":{"endlinecolor":"#A2B1C6","gridcolor":"#506784","linecolor":"#506784","minorgridcolor":"#506784","startlinecolor":"#A2B1C6"},"type":"carpet"}],"choropleth":[{"colorbar":{"outlinewidth":0,"ticks":""},"type":"choropleth"}],"contourcarpet":[{"colorbar":{"outlinewidth":0,"ticks":""},"type":"contourcarpet"}],"contour":[{"colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"type":"contour"}],"heatmap":[{"colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"type":"heatmap"}],"histogram2dcontour":[{"colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"type":"histogram2dcontour"}],"histogram2d":[{"colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"type":"histogram2d"}],"histogram":[{"marker":{"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"histogram"}],"mesh3d":[{"colorbar":{"outlinewidth":0,"ticks":""},"type":"mesh3d"}],"parcoords":[{"line":{"colorbar":{"outlinewidth":0,"ticks":""}},"type":"parcoords"}],"pie":[{"automargin":true,"type":"pie"}],"scatter3d":[{"line":{"colorbar":{"outlinewidth":0,"ticks":""}},"marker":{"colorbar":{"outlinewidth":0,"ticks":""}},"type":"scatter3d"}],"scattercarpet":[{"marker":{"colorbar":{"outlinewidth":0,"ticks":""}},"type":"scattercarpet"}],"scattergeo":[{"marker":{"colorbar":{"outlinewidth":0,"ticks":""}},"type":"scattergeo"}],"scattergl":[{"marker":{"line":{"color":"#283442"}},"type":"scattergl"}],"scattermap":[{"marker":{"colorbar":{"outlinewidth":0,"ticks":""}},"type":"scattermap"}],"scatterpolargl":[{"marker":{"colorbar":{"outlinewidth":0,"ticks":""}},"type":"scatterpolargl"}],"scatterpolar":[{"marker":{"colorbar":{"outlinewidth":0,"ticks":""}},"type":"scatterpolar"}],"scatter":[{"marker":{"line":{"color":"#283442"}},"type":"scatter"}],"scatterternary":[{"marker":{"colorbar":{"outlinewidth":0,"ticks":""}},"type":"scatterternary"}],"surface":[{"colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"type":"surface"}],"table":[{"cells":{"fill":{"color":"#506784"},"line":{"color":"rgb(17,17,17)"}},"header":{"fill":{"color":"#2a3f5f"},"line":{"color":"rgb(17,17,17)"}},"type":"table"}]},"layout":{"annotationdefaults":{"arrowcolor":"#f2f5fa","arrowhead":0,"arrowwidth":1},"autotypenumbers":"strict","coloraxis":{"colorbar":{"outlinewidth":0,"ticks":""}},"colorscale":{"diverging":[[0,"#8e0152"],[0.1,"#c51b7d"],[0.2,"#de77ae"],[0.3,"#f1b6da"],[0.4,"#fde0ef"],[0.5,"#f7f7f7"],[0.6,"#e6f5d0"],[0.7,"#b8e186"],[0.8,"#7fbc41"],[0.9,"#4d9221"],[1,"#276419"]],"sequential":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"sequentialminus":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]},"colorway":["#636efa","#EF553B","#00cc96","#ab63fa","#FFA15A","#19d3f3","#FF6692","#B6E880","#FF97FF","#FECB52"],"font":{"color":"#f2f5fa"},"geo":{"bgcolor":"rgb(17,17,17)","lakecolor":"rgb(17,17,17)","landcolor":"rgb(17,17,17)","showlakes":true,"showland":true,"subunitcolor":"#506784"},"hoverlabel":{"align":"left"},"hovermode":"closest","paper_bgcolor":"rgb(17,17,17)","plot_bgcolor":"rgb(17,17,17)","polar":{"angularaxis":{"gridcolor":"#506784","linecolor":"#506784","ticks":""},"bgcolor":"rgb(17,17,17)","radialaxis":{"gridcolor":"#506784","linecolor":"#506784","ticks":""}},"scene":{"xaxis":{"backgroundcolor":"rgb(17,17,17)","gridcolor":"#506784","gridwidth":2,"linecolor":"#506784","showbackground":true,"ticks":"","zerolinecolor":"#C8D4E3"},"yaxis":{"backgroundcolor":"rgb(17,17,17)","gridcolor":"#506784","gridwidth":2,"linecolor":"#506784","showbackground":true,"ticks":"","zerolinecolor":"#C8D4E3"},"zaxis":{"backgroundcolor":"rgb(17,17,17)","gridcolor":"#506784","gridwidth":2,"linecolor":"#506784","showbackground":true,"ticks":"","zerolinecolor":"#C8D4E3"}},"shapedefaults":{"line":{"color":"#f2f5fa"}},"sliderdefaults":{"bgcolor":"#C8D4E3","bordercolor":"rgb(17,17,17)","borderwidth":1,"tickwidth":0},"ternary":{"aaxis":{"gridcolor":"#506784","linecolor":"#506784","ticks":""},"baxis":{"gridcolor":"#506784","linecolor":"#506784","ticks":""},"bgcolor":"rgb(17,17,17)","caxis":{"gridcolor":"#506784","linecolor":"#506784","ticks":""}},"title":{"x":0.05},"updatemenudefaults":{"bgcolor":"#506784","borderwidth":0},"xaxis":{"automargin":true,"gridcolor":"#283442","linecolor":"#506784","ticks":"","title":{"standoff":15},"zerolinecolor":"#283442","zerolinewidth":2},"yaxis":{"automargin":true,"gridcolor":"#283442","linecolor":"#506784","ticks":"","title":{"standoff":15},"zerolinecolor":"#283442","zerolinewidth":2}}},"xaxis":{"gridcolor":"#2d3139","zeroline":false,"title":{"text":"\u0412\u0440\u0435\u043c\u044f \u043f\u0440\u0438\u0451\u043c\u0430 (UTC)"},"type":"date","tickformat":"%H:%M:%S"},"yaxis":{"gridcolor":"#2d3139","zeroline":false,"title":{"text":"\u0422\u0435\u043c\u043f\u0435\u0440\u0430\u0442\u0443\u0440\u0430, \u00b0C"}}},                        {"responsive": true}                    )                };            </script>        </div></template></div>
+    </div>
+    <div class="panel">
+      <h3>Пробы барабанов (по 10 измерений на пакет)</h3>
+      <div id="ts-proby-barabanov-otschety-holder" class="plot-holder"><template><div style="height:340px; width:100%;">                            <div id="ts-proby-barabanov-otschety" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script>                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("ts-proby-barabanov-otschety")) {                    Plotly.newPlot(                        "ts-proby-barabanov-otschety",                        [{"line":{"color":"#5794f2","width":2},"marker":{"color":"#5794f2","size":5},"mode":"lines+markers","name":"\u0411\u0430\u0440\u0430\u0431\u0430\u043d \u21161 &nbsp;\u003cb\u003e2186\u003c\u002fb\u003e","x":[1791276417904,1791276417904,1791276417904,1791276417904,1791276417904,1791276417904,1791276417904,1791276417904,1791276417904,1791276417904,1791277077904,1791277077904,1791277077904,1791277077904,1791277077904,1791277077904,1791277077904,1791277077904,1791277077904,1791277077904,1791277557904,1791277557904,1791277557904,1791277557904,1791277557904,1791277557904,1791277557904,1791277557904,1791277557904,1791277557904,1791278217904,1791278217904,1791278217904,1791278217904,1791278217904,1791278217904,1791278217904,1791278217904,1791278217904,1791278217904,1791278757904,1791278757904,1791278757904,1791278757904,1791278757904,1791278757904,1791278757904,1791278757904,1791278757904,1791278757904,1791279357904,1791279357904,1791279357904,1791279357904,1791279357904,1791279357904,1791279357904,1791279357904,1791279357904,1791279357904,1791280197904,1791280197904,1791280197904,1791280197904,1791280197904,1791280197904,1791280197904,1791280197904,1791280197904,1791280197904,1791280977904,1791280977904,1791280977904,1791280977904,1791280977904,1791280977904,1791280977904,1791280977904,1791280977904,1791280977904],"y":[1836,1844,1852,1845,1840,1832,1831,1826,1822,1822,1901,1899,1894,1889,1887,1892,1899,1896,1889,1894,1936,1936,1931,1939,1933,1938,1935,1927,1931,1923,1998,1993,1999,1995,2002,1994,2001,1993,1999,1995,2038,2041,2038,2043,2041,2046,2053,2049,2048,2049,2072,2074,2078,2070,2063,2063,2063,2063,2063,2071,2129,2128,2126,2118,2119,2111,2109,2109,2109,2109,2183,2184,2180,2188,2182,2189,2183,2183,2182,2186],"type":"scatter"},{"line":{"color":"#73bf69","width":2},"marker":{"color":"#73bf69","size":5},"mode":"lines+markers","name":"\u0411\u0430\u0440\u0430\u0431\u0430\u043d \u21162 &nbsp;\u003cb\u003e2573\u003c\u002fb\u003e","x":[1791276417904,1791276417904,1791276417904,1791276417904,1791276417904,1791276417904,1791276417904,1791276417904,1791276417904,1791276417904,1791277077904,1791277077904,1791277077904,1791277077904,1791277077904,1791277077904,1791277077904,1791277077904,1791277077904,1791277077904,1791277557904,1791277557904,1791277557904,1791277557904,1791277557904,1791277557904,1791277557904,1791277557904,1791277557904,1791277557904,1791278217904,1791278217904,1791278217904,1791278217904,1791278217904,1791278217904,1791278217904,1791278217904,1791278217904,1791278217904,1791278757904,1791278757904,1791278757904,1791278757904,1791278757904,1791278757904,1791278757904,1791278757904,1791278757904,1791278757904,1791279357904,1791279357904,1791279357904,1791279357904,1791279357904,1791279357904,1791279357904,1791279357904,1791279357904,1791279357904,1791280197904,1791280197904,1791280197904,1791280197904,1791280197904,1791280197904,1791280197904,1791280197904,1791280197904,1791280197904,1791280977904,1791280977904,1791280977904,1791280977904,1791280977904,1791280977904,1791280977904,1791280977904,1791280977904,1791280977904],"y":[2159,2162,2160,2152,2146,2143,2150,2146,2144,2140,2227,2222,2230,2232,2225,2226,2227,2234,2231,2238,2273,2276,2271,2278,2272,2277,2274,2276,2283,2282,2344,2349,2352,2347,2344,2345,2337,2342,2335,2340,2389,2389,2394,2395,2389,2394,2394,2398,2390,2398,2431,2437,2433,2430,2434,2426,2418,2416,2415,2413,2500,2499,2500,2499,2493,2488,2484,2480,2482,2490,2559,2562,2554,2551,2559,2563,2569,2570,2572,2573],"type":"scatter"},{"line":{"color":"#ffa65c","width":2},"marker":{"color":"#ffa65c","size":5},"mode":"lines+markers","name":"\u0411\u0430\u0440\u0430\u0431\u0430\u043d \u21163 &nbsp;\u003cb\u003e2715\u003c\u002fb\u003e","x":[1791276657904,1791276657904,1791276657904,1791276657904,1791276657904,1791276657904,1791276657904,1791276657904,1791276657904,1791276657904,1791277377904,1791277377904,1791277377904,1791277377904,1791277377904,1791277377904,1791277377904,1791277377904,1791277377904,1791277377904,1791277797904,1791277797904,1791277797904,1791277797904,1791277797904,1791277797904,1791277797904,1791277797904,1791277797904,1791277797904,1791278397904,1791278397904,1791278397904,1791278397904,1791278397904,1791278397904,1791278397904,1791278397904,1791278397904,1791278397904,1791279177904,1791279177904,1791279177904,1791279177904,1791279177904,1791279177904,1791279177904,1791279177904,1791279177904,1791279177904,1791279777904,1791279777904,1791279777904,1791279777904,1791279777904,1791279777904,1791279777904,1791279777904,1791279777904,1791279777904,1791280617904,1791280617904,1791280617904,1791280617904,1791280617904,1791280617904,1791280617904,1791280617904,1791280617904,1791280617904],"y":[2462,2467,2461,2458,2458,2453,2457,2464,2463,2460,2502,2497,2504,2503,2509,2509,2505,2499,2493,2487,2559,2562,2555,2556,2561,2555,2553,2559,2553,2561,2615,2622,2621,2616,2622,2618,2622,2616,2613,2618,2640,2637,2643,2643,2642,2649,2648,2647,2652,2656,2688,2683,2689,2685,2686,2694,2695,2695,2695,2693,2716,2710,2717,2718,2715,2723,2723,2718,2721,2715],"type":"scatter"}],                        {"font":{"color":"#d1d5da","size":12},"height":340,"hovermode":"x unified","legend":{"bgcolor":"rgba(0,0,0,0)","orientation":"h","x":0,"xanchor":"left","y":1.02,"yanchor":"bottom"},"margin":{"b":40,"l":55,"r":15,"t":25},"paper_bgcolor":"#1a1c20","plot_bgcolor":"#1a1c20","template":{"data":{"barpolar":[{"marker":{"line":{"color":"rgb(17,17,17)","width":0.5},"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"barpolar"}],"bar":[{"error_x":{"color":"#f2f5fa"},"error_y":{"color":"#f2f5fa"},"marker":{"line":{"color":"rgb(17,17,17)","width":0.5},"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"bar"}],"carpet":[{"aaxis":{"endlinecolor":"#A2B1C6","gridcolor":"#506784","linecolor":"#506784","minorgridcolor":"#506784","startlinecolor":"#A2B1C6"},"baxis":{"endlinecolor":"#A2B1C6","gridcolor":"#506784","linecolor":"#506784","minorgridcolor":"#506784","startlinecolor":"#A2B1C6"},"type":"carpet"}],"choropleth":[{"colorbar":{"outlinewidth":0,"ticks":""},"type":"choropleth"}],"contourcarpet":[{"colorbar":{"outlinewidth":0,"ticks":""},"type":"contourcarpet"}],"contour":[{"colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"type":"contour"}],"heatmap":[{"colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"type":"heatmap"}],"histogram2dcontour":[{"colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"type":"histogram2dcontour"}],"histogram2d":[{"colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"type":"histogram2d"}],"histogram":[{"marker":{"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"histogram"}],"mesh3d":[{"colorbar":{"outlinewidth":0,"ticks":""},"type":"mesh3d"}],"parcoords":[{"line":{"colorbar":{"outlinewidth":0,"ticks":""}},"type":"parcoords"}],"pie":[{"automargin":true,"type":"pie"}],"scatter3d":[{"line":{"colorbar":{"outlinewidth":0,"ticks":""}},"marker":{"colorbar":{"outlinewidth":0,"ticks":""}},"type":"scatter3d"}],"scattercarpet":[{"marker":{"colorbar":{"outlinewidth":0,"ticks":""}},"type":"scattercarpet"}],"scattergeo":[{"marker":{"colorbar":{"outlinewidth":0,"ticks":""}},"type":"scattergeo"}],"scattergl":[{"marker":{"line":{"color":"#283442"}},"type":"scattergl"}],"scattermap":[{"marker":{"colorbar":{"outlinewidth":0,"ticks":""}},"type":"scattermap"}],"scatterpolargl":[{"marker":{"colorbar":{"outlinewidth":0,"ticks":""}},"type":"scatterpolargl"}],"scatterpolar":[{"marker":{"colorbar":{"outlinewidth":0,"ticks":""}},"type":"scatterpolar"}],"scatter":[{"marker":{"line":{"color":"#283442"}},"type":"scatter"}],"scatterternary":[{"marker":{"colorbar":{"outlinewidth":0,"ticks":""}},"type":"scatterternary"}],"surface":[{"colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"type":"surface"}],"table":[{"cells":{"fill":{"color":"#506784"},"line":{"color":"rgb(17,17,17)"}},"header":{"fill":{"color":"#2a3f5f"},"line":{"color":"rgb(17,17,17)"}},"type":"table"}]},"layout":{"annotationdefaults":{"arrowcolor":"#f2f5fa","arrowhead":0,"arrowwidth":1},"autotypenumbers":"strict","coloraxis":{"colorbar":{"outlinewidth":0,"ticks":""}},"colorscale":{"diverging":[[0,"#8e0152"],[0.1,"#c51b7d"],[0.2,"#de77ae"],[0.3,"#f1b6da"],[0.4,"#fde0ef"],[0.5,"#f7f7f7"],[0.6,"#e6f5d0"],[0.7,"#b8e186"],[0.8,"#7fbc41"],[0.9,"#4d9221"],[1,"#276419"]],"sequential":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"sequentialminus":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]},"colorway":["#636efa","#EF553B","#00cc96","#ab63fa","#FFA15A","#19d3f3","#FF6692","#B6E880","#FF97FF","#FECB52"],"font":{"color":"#f2f5fa"},"geo":{"bgcolor":"rgb(17,17,17)","lakecolor":"rgb(17,17,17)","landcolor":"rgb(17,17,17)","showlakes":true,"showland":true,"subunitcolor":"#506784"},"hoverlabel":{"align":"left"},"hovermode":"closest","paper_bgcolor":"rgb(17,17,17)","plot_bgcolor":"rgb(17,17,17)","polar":{"angularaxis":{"gridcolor":"#506784","linecolor":"#506784","ticks":""},"bgcolor":"rgb(17,17,17)","radialaxis":{"gridcolor":"#506784","linecolor":"#506784","ticks":""}},"scene":{"xaxis":{"backgroundcolor":"rgb(17,17,17)","gridcolor":"#506784","gridwidth":2,"linecolor":"#506784","showbackground":true,"ticks":"","zerolinecolor":"#C8D4E3"},"yaxis":{"backgroundcolor":"rgb(17,17,17)","gridcolor":"#506784","gridwidth":2,"linecolor":"#506784","showbackground":true,"ticks":"","zerolinecolor":"#C8D4E3"},"zaxis":{"backgroundcolor":"rgb(17,17,17)","gridcolor":"#506784","gridwidth":2,"linecolor":"#506784","showbackground":true,"ticks":"","zerolinecolor":"#C8D4E3"}},"shapedefaults":{"line":{"color":"#f2f5fa"}},"sliderdefaults":{"bgcolor":"#C8D4E3","bordercolor":"rgb(17,17,17)","borderwidth":1,"tickwidth":0},"ternary":{"aaxis":{"gridcolor":"#506784","linecolor":"#506784","ticks":""},"baxis":{"gridcolor":"#506784","linecolor":"#506784","ticks":""},"bgcolor":"rgb(17,17,17)","caxis":{"gridcolor":"#506784","linecolor":"#506784","ticks":""}},"title":{"x":0.05},"updatemenudefaults":{"bgcolor":"#506784","borderwidth":0},"xaxis":{"automargin":true,"gridcolor":"#283442","linecolor":"#506784","ticks":"","title":{"standoff":15},"zerolinecolor":"#283442","zerolinewidth":2},"yaxis":{"automargin":true,"gridcolor":"#283442","linecolor":"#506784","ticks":"","title":{"standoff":15},"zerolinecolor":"#283442","zerolinewidth":2}}},"xaxis":{"gridcolor":"#2d3139","zeroline":false,"title":{"text":"\u0412\u0440\u0435\u043c\u044f \u043f\u0440\u0438\u0451\u043c\u0430 (UTC)"},"type":"date","tickformat":"%H:%M:%S"},"yaxis":{"gridcolor":"#2d3139","zeroline":false,"title":{"text":"\u041f\u0440\u043e\u0431\u044b \u0431\u0430\u0440\u0430\u0431\u0430\u043d\u043e\u0432, \u043e\u0442\u0441\u0447\u0451\u0442\u044b"}}},                        {"responsive": true}                    )                };            </script>        </div></template></div>
+    </div>
+  </div>
+
+  <!-- ═══════════ Раздел: Барабаны и сборка изображений ═══════════ -->
+  <div class="row-title">Барабаны и сборка изображений</div>
+  <div class="grid cols-2">
+    <div class="panel">
+      <h3>Пробы последнего пакета по барабанам</h3>
+      
+        
+        <div style="margin-bottom:10px;">
+          <div class="label" style="color:var(--text-dim); font-size:11px;">Барабан №1 · 10 проб · наибольшее 2189</div>
+          <div class="mini-bars">
+            
+            
+            <div class="bar" title="проба №1: 2183"
+                 style="height: 99.7%;
+                        background: #5794f2;"></div>
+            
+            <div class="bar" title="проба №2: 2184"
+                 style="height: 99.8%;
+                        background: #56a6c4;"></div>
+            
+            <div class="bar" title="проба №3: 2180"
+                 style="height: 99.6%;
+                        background: #5794f2;"></div>
+            
+            <div class="bar" title="проба №4: 2188"
+                 style="height: 100.0%;
+                        background: #56a6c4;"></div>
+            
+            <div class="bar" title="проба №5: 2182"
+                 style="height: 99.7%;
+                        background: #5794f2;"></div>
+            
+            <div class="bar" title="проба №6: 2189"
+                 style="height: 100.0%;
+                        background: #56a6c4;"></div>
+            
+            <div class="bar" title="проба №7: 2183"
+                 style="height: 99.7%;
+                        background: #5794f2;"></div>
+            
+            <div class="bar" title="проба №8: 2183"
+                 style="height: 99.7%;
+                        background: #56a6c4;"></div>
+            
+            <div class="bar" title="проба №9: 2182"
+                 style="height: 99.7%;
+                        background: #5794f2;"></div>
+            
+            <div class="bar" title="проба №10: 2186"
+                 style="height: 99.9%;
+                        background: #56a6c4;"></div>
+            
+          </div>
+        </div>
+        
+        <div style="margin-bottom:10px;">
+          <div class="label" style="color:var(--text-dim); font-size:11px;">Барабан №2 · 10 проб · наибольшее 2573</div>
+          <div class="mini-bars">
+            
+            
+            <div class="bar" title="проба №1: 2559"
+                 style="height: 99.5%;
+                        background: #5794f2;"></div>
+            
+            <div class="bar" title="проба №2: 2562"
+                 style="height: 99.6%;
+                        background: #56a6c4;"></div>
+            
+            <div class="bar" title="проба №3: 2554"
+                 style="height: 99.3%;
+                        background: #5794f2;"></div>
+            
+            <div class="bar" title="проба №4: 2551"
+                 style="height: 99.1%;
+                        background: #56a6c4;"></div>
+            
+            <div class="bar" title="проба №5: 2559"
+                 style="height: 99.5%;
+                        background: #5794f2;"></div>
+            
+            <div class="bar" title="проба №6: 2563"
+                 style="height: 99.6%;
+                        background: #56a6c4;"></div>
+            
+            <div class="bar" title="проба №7: 2569"
+                 style="height: 99.8%;
+                        background: #5794f2;"></div>
+            
+            <div class="bar" title="проба №8: 2570"
+                 style="height: 99.9%;
+                        background: #56a6c4;"></div>
+            
+            <div class="bar" title="проба №9: 2572"
+                 style="height: 100.0%;
+                        background: #5794f2;"></div>
+            
+            <div class="bar" title="проба №10: 2573"
+                 style="height: 100.0%;
+                        background: #56a6c4;"></div>
+            
+          </div>
+        </div>
+        
+      
+    </div>
+    <div class="panel">
+      <h3>Прогресс сборки изображений (получено уникальных фрагментов / всего)</h3>
+      <div id="image-bargauge-holder" class="plot-holder"><template><div style="height:230px; width:100%;">                            <div id="image-bargauge" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script>                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("image-bargauge")) {                    Plotly.newPlot(                        "image-bargauge",                        [{"customdata":[[2,2],[3,3]],"hovertemplate":"%{y}: %{x:.1f}% (%{customdata[0]}\u002f%{customdata[1]} \u0444\u0440\u0430\u0433\u043c\u0435\u043d\u0442\u043e\u0432)\u003cextra\u003e\u003c\u002fextra\u003e","marker":{"cmax":100,"cmin":0,"color":[100.0,100.0],"colorscale":[[0.0,"#f2495c"],[0.6,"#ffcb57"],[1.0,"#73bf69"]],"showscale":false},"orientation":"h","textposition":"outside","texttemplate":"%{x:.1f}%","x":[100.0,100.0],"y":["\u0418\u0437\u043e\u0431\u0440\u0430\u0436\u0435\u043d\u0438\u0435 #8","\u0418\u0437\u043e\u0431\u0440\u0430\u0436\u0435\u043d\u0438\u0435 #7"],"type":"bar"}],                        {"font":{"color":"#d1d5da","size":12},"height":230,"hovermode":"x unified","legend":{"bgcolor":"rgba(0,0,0,0)","orientation":"h","x":0,"xanchor":"left","y":1.02,"yanchor":"bottom"},"margin":{"b":40,"l":55,"r":15,"t":25},"paper_bgcolor":"#1a1c20","plot_bgcolor":"#1a1c20","template":{"data":{"barpolar":[{"marker":{"line":{"color":"rgb(17,17,17)","width":0.5},"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"barpolar"}],"bar":[{"error_x":{"color":"#f2f5fa"},"error_y":{"color":"#f2f5fa"},"marker":{"line":{"color":"rgb(17,17,17)","width":0.5},"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"bar"}],"carpet":[{"aaxis":{"endlinecolor":"#A2B1C6","gridcolor":"#506784","linecolor":"#506784","minorgridcolor":"#506784","startlinecolor":"#A2B1C6"},"baxis":{"endlinecolor":"#A2B1C6","gridcolor":"#506784","linecolor":"#506784","minorgridcolor":"#506784","startlinecolor":"#A2B1C6"},"type":"carpet"}],"choropleth":[{"colorbar":{"outlinewidth":0,"ticks":""},"type":"choropleth"}],"contourcarpet":[{"colorbar":{"outlinewidth":0,"ticks":""},"type":"contourcarpet"}],"contour":[{"colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"type":"contour"}],"heatmap":[{"colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"type":"heatmap"}],"histogram2dcontour":[{"colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"type":"histogram2dcontour"}],"histogram2d":[{"colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"type":"histogram2d"}],"histogram":[{"marker":{"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"histogram"}],"mesh3d":[{"colorbar":{"outlinewidth":0,"ticks":""},"type":"mesh3d"}],"parcoords":[{"line":{"colorbar":{"outlinewidth":0,"ticks":""}},"type":"parcoords"}],"pie":[{"automargin":true,"type":"pie"}],"scatter3d":[{"line":{"colorbar":{"outlinewidth":0,"ticks":""}},"marker":{"colorbar":{"outlinewidth":0,"ticks":""}},"type":"scatter3d"}],"scattercarpet":[{"marker":{"colorbar":{"outlinewidth":0,"ticks":""}},"type":"scattercarpet"}],"scattergeo":[{"marker":{"colorbar":{"outlinewidth":0,"ticks":""}},"type":"scattergeo"}],"scattergl":[{"marker":{"line":{"color":"#283442"}},"type":"scattergl"}],"scattermap":[{"marker":{"colorbar":{"outlinewidth":0,"ticks":""}},"type":"scattermap"}],"scatterpolargl":[{"marker":{"colorbar":{"outlinewidth":0,"ticks":""}},"type":"scatterpolargl"}],"scatterpolar":[{"marker":{"colorbar":{"outlinewidth":0,"ticks":""}},"type":"scatterpolar"}],"scatter":[{"marker":{"line":{"color":"#283442"}},"type":"scatter"}],"scatterternary":[{"marker":{"colorbar":{"outlinewidth":0,"ticks":""}},"type":"scatterternary"}],"surface":[{"colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"type":"surface"}],"table":[{"cells":{"fill":{"color":"#506784"},"line":{"color":"rgb(17,17,17)"}},"header":{"fill":{"color":"#2a3f5f"},"line":{"color":"rgb(17,17,17)"}},"type":"table"}]},"layout":{"annotationdefaults":{"arrowcolor":"#f2f5fa","arrowhead":0,"arrowwidth":1},"autotypenumbers":"strict","coloraxis":{"colorbar":{"outlinewidth":0,"ticks":""}},"colorscale":{"diverging":[[0,"#8e0152"],[0.1,"#c51b7d"],[0.2,"#de77ae"],[0.3,"#f1b6da"],[0.4,"#fde0ef"],[0.5,"#f7f7f7"],[0.6,"#e6f5d0"],[0.7,"#b8e186"],[0.8,"#7fbc41"],[0.9,"#4d9221"],[1,"#276419"]],"sequential":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"sequentialminus":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]},"colorway":["#636efa","#EF553B","#00cc96","#ab63fa","#FFA15A","#19d3f3","#FF6692","#B6E880","#FF97FF","#FECB52"],"font":{"color":"#f2f5fa"},"geo":{"bgcolor":"rgb(17,17,17)","lakecolor":"rgb(17,17,17)","landcolor":"rgb(17,17,17)","showlakes":true,"showland":true,"subunitcolor":"#506784"},"hoverlabel":{"align":"left"},"hovermode":"closest","paper_bgcolor":"rgb(17,17,17)","plot_bgcolor":"rgb(17,17,17)","polar":{"angularaxis":{"gridcolor":"#506784","linecolor":"#506784","ticks":""},"bgcolor":"rgb(17,17,17)","radialaxis":{"gridcolor":"#506784","linecolor":"#506784","ticks":""}},"scene":{"xaxis":{"backgroundcolor":"rgb(17,17,17)","gridcolor":"#506784","gridwidth":2,"linecolor":"#506784","showbackground":true,"ticks":"","zerolinecolor":"#C8D4E3"},"yaxis":{"backgroundcolor":"rgb(17,17,17)","gridcolor":"#506784","gridwidth":2,"linecolor":"#506784","showbackground":true,"ticks":"","zerolinecolor":"#C8D4E3"},"zaxis":{"backgroundcolor":"rgb(17,17,17)","gridcolor":"#506784","gridwidth":2,"linecolor":"#506784","showbackground":true,"ticks":"","zerolinecolor":"#C8D4E3"}},"shapedefaults":{"line":{"color":"#f2f5fa"}},"sliderdefaults":{"bgcolor":"#C8D4E3","bordercolor":"rgb(17,17,17)","borderwidth":1,"tickwidth":0},"ternary":{"aaxis":{"gridcolor":"#506784","linecolor":"#506784","ticks":""},"baxis":{"gridcolor":"#506784","linecolor":"#506784","ticks":""},"bgcolor":"rgb(17,17,17)","caxis":{"gridcolor":"#506784","linecolor":"#506784","ticks":""}},"title":{"x":0.05},"updatemenudefaults":{"bgcolor":"#506784","borderwidth":0},"xaxis":{"automargin":true,"gridcolor":"#283442","linecolor":"#506784","ticks":"","title":{"standoff":15},"zerolinecolor":"#283442","zerolinewidth":2},"yaxis":{"automargin":true,"gridcolor":"#283442","linecolor":"#506784","ticks":"","title":{"standoff":15},"zerolinecolor":"#283442","zerolinewidth":2}}},"xaxis":{"gridcolor":"#2d3139","zeroline":false,"title":{"text":"\u0421\u043e\u0431\u0440\u0430\u043d\u043e, %"},"range":[0,110]},"yaxis":{"gridcolor":"rgba(0,0,0,0)","zeroline":false},"bargap":0.35},                        {"responsive": true}                    )                };            </script>        </div></template></div>
+      
+      <table class="legend-table">
+        
+        <tr>
+          <td>№7</td>
+          <td>3/3 фрагм.</td>
+          <td>3 пак.</td>
+          <td><span class="badge" style="background:#73bf69;">СОБРАНО</span>
+              </td>
+          <td style="color:var(--text-dim);"></td>
+        </tr>
+        
+        <tr>
+          <td>№8</td>
+          <td>2/2 фрагм.</td>
+          <td>2 пак.</td>
+          <td><span class="badge" style="background:#73bf69;">СОБРАНО</span>
+              </td>
+          <td style="color:var(--text-dim);"></td>
+        </tr>
+        
+      </table>
+      
+    </div>
+  </div>
+
+  <!-- ═══════════ Раздел: Журнал пакетов ═══════════ -->
+  <div class="row-title">Журнал пакетов</div>
+  <div class="panel">
+    
+    <table class="log">
+      <thead>
+        <tr><th>№</th><th>Время (UTC)</th><th>Тип</th><th>Источник</th><th>Назначение</th><th>Состояние</th><th>Примечание</th></tr>
+      </thead>
+      <tbody>
+        
+        <tr id="packet-20">
+          <td><a href="/?minutes=0&type=&packet=20"
+                 hx-get="/?minutes=0&type=&packet=20&partial=1"
+                 hx-target="#dashboard-root" hx-swap="outerHTML">№20</a></td>
+          <td>2026-10-06 10:31:57</td>
+          <td><b>XXV-03</b></td>
+          <td>RS92S2</td>
+          <td>BEACON</td>
+          <td><span class="badge" style="background:#5794f2;">ИЗОБРАЖЕНИЕ</span></td>
+          <td>изображение №8: фрагмент 2/2</td>
+        </tr>
+        
+        <tr id="packet-19">
+          <td><a href="/?minutes=0&type=&packet=19"
+                 hx-get="/?minutes=0&type=&packet=19&partial=1"
+                 hx-target="#dashboard-root" hx-swap="outerHTML">№19</a></td>
+          <td>2026-10-06 10:25:57</td>
+          <td><b>XXV-03</b></td>
+          <td>RS92S2</td>
+          <td>BEACON</td>
+          <td><span class="badge" style="background:#5794f2;">ИЗОБРАЖЕНИЕ</span></td>
+          <td>изображение №8: фрагмент 1/2</td>
+        </tr>
+        
+        <tr id="packet-18">
+          <td><a href="/?minutes=0&type=&packet=18"
+                 hx-get="/?minutes=0&type=&packet=18&partial=1"
+                 hx-target="#dashboard-root" hx-swap="outerHTML">№18</a></td>
+          <td>2026-10-06 10:18:57</td>
+          <td><b>XXV-03</b></td>
+          <td>RS92S2</td>
+          <td>BEACON</td>
+          <td><span class="badge" style="background:#5794f2;">ИЗОБРАЖЕНИЕ</span></td>
+          <td>изображение №7: фрагмент 3/3</td>
+        </tr>
+        
+        <tr id="packet-17">
+          <td><a href="/?minutes=0&type=&packet=17"
+                 hx-get="/?minutes=0&type=&packet=17&partial=1"
+                 hx-target="#dashboard-root" hx-swap="outerHTML">№17</a></td>
+          <td>2026-10-06 10:11:57</td>
+          <td><b>XXV-03</b></td>
+          <td>RS92S2</td>
+          <td>BEACON</td>
+          <td><span class="badge" style="background:#5794f2;">ИЗОБРАЖЕНИЕ</span></td>
+          <td>изображение №7: фрагмент 2/3</td>
+        </tr>
+        
+        <tr id="packet-16">
+          <td><a href="/?minutes=0&type=&packet=16"
+                 hx-get="/?minutes=0&type=&packet=16&partial=1"
+                 hx-target="#dashboard-root" hx-swap="outerHTML">№16</a></td>
+          <td>2026-10-06 10:06:57</td>
+          <td><b>XXV-03</b></td>
+          <td>RS92S2</td>
+          <td>BEACON</td>
+          <td><span class="badge" style="background:#5794f2;">ИЗОБРАЖЕНИЕ</span></td>
+          <td>изображение №7: фрагмент 1/3</td>
+        </tr>
+        
+        <tr id="packet-15">
+          <td><a href="/?minutes=0&type=&packet=15"
+                 hx-get="/?minutes=0&type=&packet=15&partial=1"
+                 hx-target="#dashboard-root" hx-swap="outerHTML">№15</a></td>
+          <td>2026-10-06 10:02:57</td>
+          <td><b>XXV-01</b></td>
+          <td>RS92S2</td>
+          <td>BEACON</td>
+          <td><span class="badge" style="background:#73bf69;">НОРМА</span></td>
+          <td>T̄ 16.2 °C · двигатель в норме</td>
+        </tr>
+        
+        <tr id="packet-14">
+          <td><a href="/?minutes=0&type=&packet=14"
+                 hx-get="/?minutes=0&type=&packet=14&partial=1"
+                 hx-target="#dashboard-root" hx-swap="outerHTML">№14</a></td>
+          <td>2026-10-06 09:56:57</td>
+          <td><b>XXV-02</b></td>
+          <td>RS92S2</td>
+          <td>BEACON</td>
+          <td><span class="badge" style="background:#73bf69;">НОРМА</span></td>
+          <td>T̄ 15.3 °C · двигатель в норме</td>
+        </tr>
+        
+        <tr id="packet-13">
+          <td><a href="/?minutes=0&type=&packet=13"
+                 hx-get="/?minutes=0&type=&packet=13&partial=1"
+                 hx-target="#dashboard-root" hx-swap="outerHTML">№13</a></td>
+          <td>2026-10-06 09:49:57</td>
+          <td><b>XXV-01</b></td>
+          <td>RS92S2</td>
+          <td>BEACON</td>
+          <td><span class="badge" style="background:#73bf69;">НОРМА</span></td>
+          <td>T̄ 13.3 °C · двигатель в норме</td>
+        </tr>
+        
+        <tr id="packet-12">
+          <td><a href="/?minutes=0&type=&packet=12"
+                 hx-get="/?minutes=0&type=&packet=12&partial=1"
+                 hx-target="#dashboard-root" hx-swap="outerHTML">№12</a></td>
+          <td>2026-10-06 09:42:57</td>
+          <td><b>XXV-02</b></td>
+          <td>RS92S2</td>
+          <td>BEACON</td>
+          <td><span class="badge" style="background:#73bf69;">НОРМА</span></td>
+          <td>T̄ 11.3 °C · двигатель в норме</td>
+        </tr>
+        
+        <tr id="packet-11">
+          <td><a href="/?minutes=0&type=&packet=11"
+                 hx-get="/?minutes=0&type=&packet=11&partial=1"
+                 hx-target="#dashboard-root" hx-swap="outerHTML">№11</a></td>
+          <td>2026-10-06 09:35:57</td>
+          <td><b>XXV-01</b></td>
+          <td>RS92S2</td>
+          <td>BEACON</td>
+          <td><span class="badge" style="background:#73bf69;">НОРМА</span></td>
+          <td>T̄ 10.2 °C · двигатель в норме</td>
+        </tr>
+        
+        <tr id="packet-10">
+          <td><a href="/?minutes=0&type=&packet=10"
+                 hx-get="/?minutes=0&type=&packet=10&partial=1"
+                 hx-target="#dashboard-root" hx-swap="outerHTML">№10</a></td>
+          <td>2026-10-06 09:32:57</td>
+          <td><b>XXV-02</b></td>
+          <td>RS92S2</td>
+          <td>BEACON</td>
+          <td><span class="badge" style="background:#73bf69;">НОРМА</span></td>
+          <td>T̄ 9.0 °C · двигатель в норме</td>
+        </tr>
+        
+        <tr id="packet-9">
+          <td><a href="/?minutes=0&type=&packet=9"
+                 hx-get="/?minutes=0&type=&packet=9&partial=1"
+                 hx-target="#dashboard-root" hx-swap="outerHTML">№9</a></td>
+          <td>2026-10-06 09:25:57</td>
+          <td><b>XXV-01</b></td>
+          <td>RS92S2</td>
+          <td>BEACON</td>
+          <td><span class="badge" style="background:#73bf69;">НОРМА</span></td>
+          <td>T̄ 7.3 °C · двигатель в норме</td>
+        </tr>
+        
+        <tr id="packet-8">
+          <td><a href="/?minutes=0&type=&packet=8"
+                 hx-get="/?minutes=0&type=&packet=8&partial=1"
+                 hx-target="#dashboard-root" hx-swap="outerHTML">№8</a></td>
+          <td>2026-10-06 09:19:57</td>
+          <td><b>XXV-02</b></td>
+          <td>RS92S2</td>
+          <td>BEACON</td>
+          <td><span class="badge" style="background:#73bf69;">НОРМА</span></td>
+          <td>T̄ 6.2 °C · двигатель в норме</td>
+        </tr>
+        
+        <tr id="packet-7">
+          <td><a href="/?minutes=0&type=&packet=7"
+                 hx-get="/?minutes=0&type=&packet=7&partial=1"
+                 hx-target="#dashboard-root" hx-swap="outerHTML">№7</a></td>
+          <td>2026-10-06 09:16:57</td>
+          <td><b>XXV-01</b></td>
+          <td>RS92S2</td>
+          <td>BEACON</td>
+          <td><span class="badge" style="background:#73bf69;">НОРМА</span></td>
+          <td>T̄ 4.7 °C · двигатель в норме</td>
+        </tr>
+        
+        <tr id="packet-6">
+          <td><a href="/?minutes=0&type=&packet=6"
+                 hx-get="/?minutes=0&type=&packet=6&partial=1"
+                 hx-target="#dashboard-root" hx-swap="outerHTML">№6</a></td>
+          <td>2026-10-06 09:09:57</td>
+          <td><b>XXV-02</b></td>
+          <td>RS92S2</td>
+          <td>BEACON</td>
+          <td><span class="badge" style="background:#73bf69;">НОРМА</span></td>
+          <td>T̄ 3.0 °C · двигатель в норме</td>
+        </tr>
+        
+        <tr id="packet-5">
+          <td><a href="/?minutes=0&type=&packet=5"
+                 hx-get="/?minutes=0&type=&packet=5&partial=1"
+                 hx-target="#dashboard-root" hx-swap="outerHTML">№5</a></td>
+          <td>2026-10-06 09:05:57</td>
+          <td><b>XXV-01</b></td>
+          <td>RS92S2</td>
+          <td>BEACON</td>
+          <td><span class="badge" style="background:#73bf69;">НОРМА</span></td>
+          <td>T̄ 1.3 °C · двигатель в норме</td>
+        </tr>
+        
+        <tr id="packet-4">
+          <td><a href="/?minutes=0&type=&packet=4"
+                 hx-get="/?minutes=0&type=&packet=4&partial=1"
+                 hx-target="#dashboard-root" hx-swap="outerHTML">№4</a></td>
+          <td>2026-10-06 09:02:57</td>
+          <td><b>XXV-02</b></td>
+          <td>RS92S2</td>
+          <td>BEACON</td>
+          <td><span class="badge" style="background:#73bf69;">НОРМА</span></td>
+          <td>T̄ -0.5 °C · двигатель в норме</td>
+        </tr>
+        
+        <tr id="packet-3">
+          <td><a href="/?minutes=0&type=&packet=3"
+                 hx-get="/?minutes=0&type=&packet=3&partial=1"
+                 hx-target="#dashboard-root" hx-swap="outerHTML">№3</a></td>
+          <td>2026-10-06 08:57:57</td>
+          <td><b>XXV-01</b></td>
+          <td>RS92S2</td>
+          <td>BEACON</td>
+          <td><span class="badge" style="background:#73bf69;">НОРМА</span></td>
+          <td>T̄ -1.5 °C · двигатель в норме</td>
+        </tr>
+        
+        <tr id="packet-2">
+          <td><a href="/?minutes=0&type=&packet=2"
+                 hx-get="/?minutes=0&type=&packet=2&partial=1"
+                 hx-target="#dashboard-root" hx-swap="outerHTML">№2</a></td>
+          <td>2026-10-06 08:50:57</td>
+          <td><b>XXV-02</b></td>
+          <td>RS92S2</td>
+          <td>BEACON</td>
+          <td><span class="badge" style="background:#73bf69;">НОРМА</span></td>
+          <td>T̄ -2.5 °C · двигатель в норме</td>
+        </tr>
+        
+        <tr id="packet-1">
+          <td><a href="/?minutes=0&type=&packet=1"
+                 hx-get="/?minutes=0&type=&packet=1&partial=1"
+                 hx-target="#dashboard-root" hx-swap="outerHTML">№1</a></td>
+          <td>2026-10-06 08:46:57</td>
+          <td><b>XXV-01</b></td>
+          <td>RS92S2</td>
+          <td>BEACON</td>
+          <td><span class="badge" style="background:#73bf69;">НОРМА</span></td>
+          <td>T̄ -4.0 °C · двигатель в норме</td>
+        </tr>
+        
+      </tbody>
+    </table>
+    
+  </div>
+
+  <!-- ═══════════ Раздел: Постраничный разбор кадра ═══════════ -->
+  <div class="row-title">Разбор кадра №20 (XXV-03, 2026-10-06 10:31:57 UTC)</div>
+  <div class="grid cols-2">
+    <div class="panel">
+      <h3>72 байта с выделением полей спецификации типа XXV</h3>
+      
+      <div class="byte-dump">
+        
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          <div><span class="offset-label">00:</span>
+          <span class="byte" style="background:#5794f233; color:#5794f2; border:1px solid #5794f2;" title="Адрес получателя: BEACON">84</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#5794f233; color:#5794f2; border:1px solid #5794f2;" title="Адрес получателя: BEACON">8A</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#5794f233; color:#5794f2; border:1px solid #5794f2;" title="Адрес получателя: BEACON">82</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#5794f233; color:#5794f2; border:1px solid #5794f2;" title="Адрес получателя: BEACON">86</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#5794f233; color:#5794f2; border:1px solid #5794f2;" title="Адрес получателя: BEACON">9E</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#5794f233; color:#5794f2; border:1px solid #5794f2;" title="Адрес получателя: BEACON">9C</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#82b5e833; color:#82b5e8; border:1px solid #82b5e8;" title="Адрес подстанций получателя: 0x60">60</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#73bf6933; color:#73bf69; border:1px solid #73bf69;" title="Позывной спутника: RS92S2">A4</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#73bf6933; color:#73bf69; border:1px solid #73bf69;" title="Позывной спутника: RS92S2">A6</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#73bf6933; color:#73bf69; border:1px solid #73bf69;" title="Позывной спутника: RS92S2">72</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#73bf6933; color:#73bf69; border:1px solid #73bf69;" title="Позывной спутника: RS92S2">64</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#73bf6933; color:#73bf69; border:1px solid #73bf69;" title="Позывной спутника: RS92S2">A6</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#73bf6933; color:#73bf69; border:1px solid #73bf69;" title="Позывной спутника: RS92S2">64</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#9ac48833; color:#9ac488; border:1px solid #9ac488;" title="Адрес подстанций отправителя: 0xE1">E1</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#8d9aa433; color:#8d9aa4; border:1px solid #8d9aa4;" title="Поле управления: 0x03">03</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#b0bec533; color:#b0bec5; border:1px solid #b0bec5;" title="Идентификатор протокола: 0xF0">F0</span>
+          </div>
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          <div><span class="offset-label">10:</span>
+          <span class="byte" style="background:#ffcb5733; color:#ffcb57; border:1px solid #ffcb57;" title="Тип пакета (0x25): XXV-03">25</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#ffd17333; color:#ffd173; border:1px solid #ffd173;" title="Подтип пакета: Изображение">02</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#ffa65c33; color:#ffa65c; border:1px solid #ffa65c;" title="Идентификатор изображения: 8">00</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#ffa65c33; color:#ffa65c; border:1px solid #ffa65c;" title="Идентификатор изображения: 8">08</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#e8a33d33; color:#e8a33d; border:1px solid #e8a33d;" title="Номер фрагмента: 1">00</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#e8a33d33; color:#e8a33d; border:1px solid #e8a33d;" title="Номер фрагмента: 1">01</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#cc803833; color:#cc8038; border:1px solid #cc8038;" title="Всего фрагментов: 2">00</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#cc803833; color:#cc8038; border:1px solid #cc8038;" title="Всего фрагментов: 2">02</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#b877d933; color:#b877d9; border:1px solid #b877d9;" title="Данные изображения (48 байт): …">2F</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#b877d933; color:#b877d9; border:1px solid #b877d9;" title="Данные изображения (48 байт): …">7A</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#b877d933; color:#b877d9; border:1px solid #b877d9;" title="Данные изображения (48 байт): …">FC</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#b877d933; color:#b877d9; border:1px solid #b877d9;" title="Данные изображения (48 байт): …">F8</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#b877d933; color:#b877d9; border:1px solid #b877d9;" title="Данные изображения (48 байт): …">38</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#b877d933; color:#b877d9; border:1px solid #b877d9;" title="Данные изображения (48 байт): …">55</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#b877d933; color:#b877d9; border:1px solid #b877d9;" title="Данные изображения (48 байт): …">50</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#b877d933; color:#b877d9; border:1px solid #b877d9;" title="Данные изображения (48 байт): …">47</span>
+          </div>
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          <div><span class="offset-label">20:</span>
+          <span class="byte" style="background:#b877d933; color:#b877d9; border:1px solid #b877d9;" title="Данные изображения (48 байт): …">C3</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#b877d933; color:#b877d9; border:1px solid #b877d9;" title="Данные изображения (48 байт): …">C9</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#b877d933; color:#b877d9; border:1px solid #b877d9;" title="Данные изображения (48 байт): …">01</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#b877d933; color:#b877d9; border:1px solid #b877d9;" title="Данные изображения (48 байт): …">C7</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#b877d933; color:#b877d9; border:1px solid #b877d9;" title="Данные изображения (48 байт): …">4D</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#b877d933; color:#b877d9; border:1px solid #b877d9;" title="Данные изображения (48 байт): …">D1</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#b877d933; color:#b877d9; border:1px solid #b877d9;" title="Данные изображения (48 байт): …">55</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#b877d933; color:#b877d9; border:1px solid #b877d9;" title="Данные изображения (48 байт): …">E9</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#b877d933; color:#b877d9; border:1px solid #b877d9;" title="Данные изображения (48 байт): …">EC</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#b877d933; color:#b877d9; border:1px solid #b877d9;" title="Данные изображения (48 байт): …">10</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#b877d933; color:#b877d9; border:1px solid #b877d9;" title="Данные изображения (48 байт): …">D3</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#b877d933; color:#b877d9; border:1px solid #b877d9;" title="Данные изображения (48 байт): …">EF</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#b877d933; color:#b877d9; border:1px solid #b877d9;" title="Данные изображения (48 байт): …">DB</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#b877d933; color:#b877d9; border:1px solid #b877d9;" title="Данные изображения (48 байт): …">7A</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#b877d933; color:#b877d9; border:1px solid #b877d9;" title="Данные изображения (48 байт): …">63</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#b877d933; color:#b877d9; border:1px solid #b877d9;" title="Данные изображения (48 байт): …">CE</span>
+          </div>
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          <div><span class="offset-label">30:</span>
+          <span class="byte" style="background:#b877d933; color:#b877d9; border:1px solid #b877d9;" title="Данные изображения (48 байт): …">D4</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#b877d933; color:#b877d9; border:1px solid #b877d9;" title="Данные изображения (48 байт): …">30</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#b877d933; color:#b877d9; border:1px solid #b877d9;" title="Данные изображения (48 байт): …">E9</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#b877d933; color:#b877d9; border:1px solid #b877d9;" title="Данные изображения (48 байт): …">2B</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#b877d933; color:#b877d9; border:1px solid #b877d9;" title="Данные изображения (48 байт): …">64</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#b877d933; color:#b877d9; border:1px solid #b877d9;" title="Данные изображения (48 байт): …">78</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#b877d933; color:#b877d9; border:1px solid #b877d9;" title="Данные изображения (48 байт): …">67</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#b877d933; color:#b877d9; border:1px solid #b877d9;" title="Данные изображения (48 байт): …">6B</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#b877d933; color:#b877d9; border:1px solid #b877d9;" title="Данные изображения (48 байт): …">56</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#b877d933; color:#b877d9; border:1px solid #b877d9;" title="Данные изображения (48 байт): …">BD</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#b877d933; color:#b877d9; border:1px solid #b877d9;" title="Данные изображения (48 байт): …">B7</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#b877d933; color:#b877d9; border:1px solid #b877d9;" title="Данные изображения (48 байт): …">C2</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#b877d933; color:#b877d9; border:1px solid #b877d9;" title="Данные изображения (48 байт): …">04</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#b877d933; color:#b877d9; border:1px solid #b877d9;" title="Данные изображения (48 байт): …">D1</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#b877d933; color:#b877d9; border:1px solid #b877d9;" title="Данные изображения (48 байт): …">31</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#b877d933; color:#b877d9; border:1px solid #b877d9;" title="Данные изображения (48 байт): …">96</span>
+          </div>
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          <div><span class="offset-label">40:</span>
+          <span class="byte" style="background:#b877d933; color:#b877d9; border:1px solid #b877d9;" title="Данные изображения (48 байт): …">2A</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#b877d933; color:#b877d9; border:1px solid #b877d9;" title="Данные изображения (48 байт): …">A8</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#b877d933; color:#b877d9; border:1px solid #b877d9;" title="Данные изображения (48 байт): …">3F</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#b877d933; color:#b877d9; border:1px solid #b877d9;" title="Данные изображения (48 байт): …">14</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#b877d933; color:#b877d9; border:1px solid #b877d9;" title="Данные изображения (48 байт): …">C7</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#b877d933; color:#b877d9; border:1px solid #b877d9;" title="Данные изображения (48 байт): …">49</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#b877d933; color:#b877d9; border:1px solid #b877d9;" title="Данные изображения (48 байт): …">0D</span>
+          
+        
+          
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+            
+          
+          
+          <span class="byte" style="background:#b877d933; color:#b877d9; border:1px solid #b877d9;" title="Данные изображения (48 байт): …">31</span>
+          </div>
+        
+      </div>
+      <table class="legend-table">
+        
+        <tr>
+          <td class="off">[0–5]</td>
+          <td><span class="swatch" style="background:#5794f2;"></span></td>
+          <td>Адрес получателя</td>
+          <td><b>BEACON</b></td>
+        </tr>
+        
+        <tr>
+          <td class="off">[6]</td>
+          <td><span class="swatch" style="background:#82b5e8;"></span></td>
+          <td>Адрес подстанций получателя</td>
+          <td><b>0x60</b></td>
+        </tr>
+        
+        <tr>
+          <td class="off">[7–12]</td>
+          <td><span class="swatch" style="background:#73bf69;"></span></td>
+          <td>Позывной спутника</td>
+          <td><b>RS92S2</b></td>
+        </tr>
+        
+        <tr>
+          <td class="off">[13]</td>
+          <td><span class="swatch" style="background:#9ac488;"></span></td>
+          <td>Адрес подстанций отправителя</td>
+          <td><b>0xE1</b></td>
+        </tr>
+        
+        <tr>
+          <td class="off">[14]</td>
+          <td><span class="swatch" style="background:#8d9aa4;"></span></td>
+          <td>Поле управления</td>
+          <td><b>0x03</b></td>
+        </tr>
+        
+        <tr>
+          <td class="off">[15]</td>
+          <td><span class="swatch" style="background:#b0bec5;"></span></td>
+          <td>Идентификатор протокола</td>
+          <td><b>0xF0</b></td>
+        </tr>
+        
+        <tr>
+          <td class="off">[16]</td>
+          <td><span class="swatch" style="background:#ffcb57;"></span></td>
+          <td>Тип пакета (0x25)</td>
+          <td><b>XXV-03</b></td>
+        </tr>
+        
+        <tr>
+          <td class="off">[17]</td>
+          <td><span class="swatch" style="background:#ffd173;"></span></td>
+          <td>Подтип пакета</td>
+          <td><b>Изображение</b></td>
+        </tr>
+        
+        <tr>
+          <td class="off">[18–19]</td>
+          <td><span class="swatch" style="background:#ffa65c;"></span></td>
+          <td>Идентификатор изображения</td>
+          <td><b>8</b></td>
+        </tr>
+        
+        <tr>
+          <td class="off">[20–21]</td>
+          <td><span class="swatch" style="background:#e8a33d;"></span></td>
+          <td>Номер фрагмента</td>
+          <td><b>1</b></td>
+        </tr>
+        
+        <tr>
+          <td class="off">[22–23]</td>
+          <td><span class="swatch" style="background:#cc8038;"></span></td>
+          <td>Всего фрагментов</td>
+          <td><b>2</b></td>
+        </tr>
+        
+        <tr>
+          <td class="off">[24–71]</td>
+          <td><span class="swatch" style="background:#b877d9;"></span></td>
+          <td>Данные изображения (48 байт)</td>
+          <td><b>…</b></td>
+        </tr>
+        
+      </table>
+      
+    </div>
+
+    <div class="panel">
+      <h3>Приём нового кадра (декодирование → архив)</h3>
+      
+      <form method="post" action="/ingest?minutes=0&type="
+            hx-post="/ingest?minutes=0&type="
+            hx-target="#dashboard-root" hx-swap="outerHTML">
+        <textarea name="hex_code" rows="6" placeholder="0D 98 46 40 40 40 60 6E 90 D2 6C 84 6C 60 03 F0 25 01 … (72 байта)"
+                  style="width:100%; background:#111217; color:var(--text); border:1px solid var(--panel-border); border-radius:3px; padding:8px; font-family:monospace; font-size:12px;"></textarea>
+        <button class="btn" type="submit" style="margin-top:8px;">Декодировать и занести в архив</button>
+      </form>
+      
+      <div style="margin-top:14px;">
+        <h3>Поля заголовка выбранного пакета</h3>
+        <table class="legend-table">
+          <tr><td class="off">Адрес получателя</td><td><b>BEACON</b> (адрес подстанций 0x60)</td></tr>
+          <tr><td class="off">Позывной спутника</td><td><b>RS92S2</b> (адрес подстанций 0xE1)</td></tr>
+          <tr><td class="off">Управление / протокол</td><td>0x03 / 0xF0</td></tr>
+          
+          
+          <tr><td class="off">Изображение</td><td>№8, фрагмент 2 из 2</td></tr>
+          
+        </table>
+      </div>
+      
+    </div>
+  </div>
+
+  <footer class="meta">
+    Космический аппарат CubeSat XXV · панели обзора, теплового контроля, динамики параметров,
+    сборки изображений, журнала и разбора кадра · автообновление каждые 5 с
+  </footer>
+</main>
+
+<script>
+  // Перерисовка графиков после любой замены фрагментов UI (автообновление, выбор пакета, приём кадра).
+  // Каждый график лежит в стабильном контейнере .plot-holder, а его HTML (div + inline-скрипт
+  // Plotly.newPlot) хранится в <template>: вставляем содержимое шаблона в контейнер — браузер
+  // выполняет скрипт заново и график появляется снова. Вызывается из setInterval и htmx:after-swap.
+  function onDashboardRefresh(root) {
+    root = root || document;
+    root.querySelectorAll('.plot-holder').forEach(function (holder) {
+      var tpl = holder.querySelector('template');
+      if (!tpl) return;
+      holder.innerHTML = '';
+      holder.appendChild(tpl.content.cloneNode(true));
+    });
+  }
+  document.addEventListener('htmx:afterSwap', function (event) {
+    onDashboardRefresh(event.detail && event.detail.target ? event.detail.target : document);
+  });
+
+  // Частичное автообновление UI: раз в REFRESH секунд запрашиваем только HTML-фрагмент
+  // панелей (GET /?partial=1 с текущими фильтрами) и заменяем <main id="dashboard-root">.
+  // Страница целиком НЕ перезагружается: сохраняются скролл и фокус форм.
+  (function () {
+    const REFRESH_MS = 5 * 1000;
+    let busy = false;
+
+    async function refreshUI() {
+      if (busy || document.hidden) return;
+      busy = true;
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.set('partial', '1');
+        const resp = await fetch(url.toString());
+        if (!resp.ok) return;
+        const html = await resp.text();
+        const fresh = new DOMParser().parseFromString(html, 'text/html').querySelector('#dashboard-root');
+        const current = document.querySelector('#dashboard-root');
+        if (fresh && current) {
+          current.replaceWith(fresh);
+          onDashboardRefresh(document);
+        }
+      } catch (e) {
+        /* сеть недоступна — попробуем на следующем тике */
+      } finally {
+        busy = false;
+      }
+    }
+    setInterval(refreshUI, REFRESH_MS);
+  })();
+</script>
+</body>
+</html>

@@ -154,9 +154,23 @@ def build_stats(packets: list[dict]) -> dict[str, Any]:
 
 
 def build_timeseries(packets: list[dict]) -> dict[str, Any]:
-    """Timeseries-ряды: 6 температур и все барабаны; значения на последний пакет."""
+    """Timeseries-ряды: среднеарифметическая температура по сеансу, T1–T6 и все барабаны."""
     science = [p for p in packets if "temperatures_c" in p]
     times = [p["_ts_ms"] for p in science]
+
+    # Среднеарифметическая температура по всем 6 датчикам в каждом пакете — основной ряд.
+    avg_points = []
+    for packet in science:
+        temps = packet.get("temperatures_c") or []
+        if temps:
+            avg_points.append({"x": packet["_ts_ms"], "y": round(sum(temps) / len(temps), 1)})
+    avg_series = {
+        "name": "Средняя температура",
+        "color": COLORS["green"],
+        "points": avg_points,
+        "fillPoints": [{"x": p["x"], "y": p["y"]} for p in avg_points],
+    }
+
     temp_series = []
     for index in range(6):
         points = [
@@ -165,6 +179,7 @@ def build_timeseries(packets: list[dict]) -> dict[str, Any]:
             if len(p.get("temperatures_c") or []) > index
         ]
         temp_series.append({"name": f"T{index + 1}", "color": TEMP_SERIES_COLORS[index], "points": points})
+    temp_series.insert(0, avg_series)
 
     drum_names: dict[int, None] = {}
     for packet in science:
@@ -184,6 +199,7 @@ def build_timeseries(packets: list[dict]) -> dict[str, Any]:
     latest = science[-1] if science else None
     return {
         "times": times,
+        "avgTempSeries": avg_series,
         "tempSeries": temp_series,
         "drumSeries": drum_series,
         "latestDrums": [{"drum_id": d["drum_id"], "samples": d["samples"]} for d in (latest.get("drums", []) if latest else [])],

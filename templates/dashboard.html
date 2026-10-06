@@ -10,10 +10,6 @@
 <body>
 <header class="topbar">
   <div class="logo"><span class="sat">◉ CubeSat XXV</span> · Дашборд телеметрии</div>
-  <div class="subtitle">
-    кадр 72 байта · протокол пакетной связи · тип 0x25 · архив SQLite (telemetry.db)
-    {% if stats.last_time %} · последний приём: {{ stats.last_time }} UTC{% endif %}
-  </div>
   <form class="controls" method="get" action="/" hx-get="/" hx-target="#dashboard-root" hx-swap="outerHTML">
     <label>Интервал:</label>
     <select name="minutes">
@@ -34,9 +30,26 @@
 {% include "_dashboard_content.html" %}
 
 <script>
+  // Перерисовка графиков после любой замены фрагментов UI (автообновление, выбор пакета, приём кадра).
+  // Каждый график лежит в стабильном контейнере .plot-holder, а его HTML (div + inline-скрипт
+  // Plotly.newPlot) хранится в <template>: вставляем содержимое шаблона в контейнер — браузер
+  // выполняет скрипт заново и график появляется снова. Вызывается из setInterval и htmx:after-swap.
+  function onDashboardRefresh(root) {
+    root = root || document;
+    root.querySelectorAll('.plot-holder').forEach(function (holder) {
+      var tpl = holder.querySelector('template');
+      if (!tpl) return;
+      holder.innerHTML = '';
+      holder.appendChild(tpl.content.cloneNode(true));
+    });
+  }
+  document.addEventListener('htmx:afterSwap', function (event) {
+    onDashboardRefresh(event.detail && event.detail.target ? event.detail.target : document);
+  });
+
   // Частичное автообновление UI: раз в REFRESH секунд запрашиваем только HTML-фрагмент
   // панелей (GET /?partial=1 с текущими фильтрами) и заменяем <main id="dashboard-root">.
-  // Страница целиком НЕ перезагружается: сохраняются скролл, состояние графиков Plotly и фокус форм.
+  // Страница целиком НЕ перезагружается: сохраняются скролл и фокус форм.
   (function () {
     const REFRESH_MS = {{ refresh_seconds or 5 }} * 1000;
     let busy = false;
@@ -52,7 +65,10 @@
         const html = await resp.text();
         const fresh = new DOMParser().parseFromString(html, 'text/html').querySelector('#dashboard-root');
         const current = document.querySelector('#dashboard-root');
-        if (fresh && current) current.replaceWith(fresh);
+        if (fresh && current) {
+          current.replaceWith(fresh);
+          onDashboardRefresh(document);
+        }
       } catch (e) {
         /* сеть недоступна — попробуем на следующем тике */
       } finally {

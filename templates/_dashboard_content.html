@@ -3,28 +3,29 @@
 <main id="dashboard-root">
   <!-- ═══════════ Раздел: Обзор ═══════════ -->
   <div class="row-title">Обзор сеанса связи</div>
-  <div class="grid cols-5">
-    <div class="panel stat">
+  <div class="grid cols-3 overview-grid">
+    <div class="panel stat overview-square">
       <div class="value status-info">{{ stats.total }}</div>
       <div class="label">Принято пакетов</div>
     </div>
-    <div class="panel stat">
+    <div class="panel stat overview-square">
       <div class="value status-ok">{{ stats.science_count }}</div>
       <div class="label">Научных пакетов</div>
     </div>
-    <div class="panel stat">
+    <div class="panel stat overview-square">
       <div class="value status-neutral">{{ stats.image_count }}</div>
       <div class="label">Пакетов изображений</div>
     </div>
-    <div class="panel stat">
-      <div class="value {{ 'status-ok' if not stats.engine_overheat and not stats.engine_undercool else 'status-bad' }}" style="font-size:20px; padding-top:8px;">
-        {% if stats.engine_overheat %}перегрев{% elif stats.engine_undercool %}переохлаждение{% else %}в норме{% endif %}
-      </div>
-      <div class="label">Двигатель</div>
+    <div class="panel overview-square">
+      {{ charts.engine_state | safe }}
     </div>
-    <div class="panel stat">
+    <div class="panel stat overview-square">
       <div class="value status-neutral" style="font-size:18px; padding-top:8px;">{{ stats.sources | join(', ') if stats.sources else '—' }}</div>
       <div class="label">Борт (позывной)</div>
+    </div>
+    <div class="panel stat overview-square">
+      <div class="value status-neutral" style="font-size:18px; padding-top:8px;">{{ stats.last_time }}</div>
+      <div class="label">Последний приём, UTC</div>
     </div>
   </div>
 
@@ -55,11 +56,10 @@
         <div class="stat"><div class="value status-warn" style="font-size:24px;">{{ stats.max_temp if stats.max_temp is not none else '—' }}</div><div class="label">наибольшая °C</div></div>
         <div class="stat"><div class="value status-info" style="font-size:24px;">{{ stats.min_temp if stats.min_temp is not none else '—' }}</div><div class="label">наименьшая °C</div></div>
       </div>
-      <div id="engine-gauge-slot"></div>
     </div>
     <div class="panel" style="grid-column: span 2;">
-      <h3>Динамика температур за сеанс</h3>
-      {{ charts.temps_overview | safe }}
+      <h3>Среднеарифметическая температура за сеанс</h3>
+      {{ charts.avg_temp | safe }}
     </div>
   </div>
 
@@ -100,7 +100,7 @@
       {% endif %}
     </div>
     <div class="panel">
-      <h3>Прогресс сборки изображений (получено уникальных фрагментов / всего)</h3>
+      <h3>Прогресс сборки изображений</h3>
       {{ charts.images | safe }}
       {% if images %}
       <table class="legend-table">
@@ -150,7 +150,7 @@
       </tbody>
     </table>
     {% else %}
-    <div class="empty">Архив пуст — передайте кадр в hexadecimalном виде в форме ниже или через консольный декодер</div>
+    <div class="empty">Архив пуст — передайте кадр в шестнадцатеричном виде в форме ниже или через консольный декодер</div>
     {% endif %}
   </div>
 
@@ -158,7 +158,7 @@
   <div class="row-title">Разбор кадра {% if selected %}№{{ selected.record_id }} ({{ selected.packet_type }}, {{ selected._time }} UTC){% endif %}</div>
   <div class="grid cols-2">
     <div class="panel">
-      <h3>72 байта с выделением полей спецификации типа XXV</h3>
+      <h3>Побайтовый разбор кадра</h3>
       {% if hexdump %}
       <div class="byte-dump">
         {% set fields = hexdump.fields %}
@@ -195,8 +195,8 @@
         Ошибка приёма: {{ ingest_error }}
       </div>
       {% endif %}
-      <form method="post" action="/ingest?minutes={{ minutes }}&type={{ packet_type | urlencode }}"
-            hx-post="/ingest?minutes={{ minutes }}&type={{ packet_type | urlencode }}"
+      <form method="post" action="/ingest?minutes={{ minutes }}&packet={{ selected.record_id if selected else '' }}&type={{ packet_type | urlencode }}"
+            hx-post="/ingest?minutes={{ minutes }}&packet={{ selected.record_id if selected else '' }}&type={{ packet_type | urlencode }}"
             hx-target="#dashboard-root" hx-swap="outerHTML">
         <textarea name="hex_code" rows="6" placeholder="0D 98 46 40 40 40 60 6E 90 D2 6C 84 6C 60 03 F0 25 01 … (72 байта)"
                   style="width:100%; background:#111217; color:var(--text); border:1px solid var(--panel-border); border-radius:3px; padding:8px; font-family:monospace; font-size:12px;"></textarea>
@@ -222,8 +222,7 @@
   </div>
 
   <footer class="meta">
-    Космический аппарат CubeSat XXV · составные панели обзора, теплового контроля, динамики параметров,
-    сборки изображений, журнала и разбора кадра · автообновление каждые {{ refresh_seconds }} с без перезагрузки страницы ·
-    машинный интерфейс: <a href="/data.json" style="color:var(--accent)">/data.json</a>
+    Космический аппарат CubeSat XXV · панели обзора, теплового контроля, динамики параметров,
+    сборки изображений, журнала и разбора кадра · автообновление каждые {{ refresh_seconds }} с
   </footer>
 </main>
