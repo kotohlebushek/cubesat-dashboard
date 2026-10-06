@@ -19,9 +19,8 @@
     <div class="panel overview-square">
       {{ charts.engine_state | safe }}
     </div>
-    <div class="panel stat overview-square">
-      <div class="value status-neutral" style="font-size:18px; padding-top:8px;">{{ stats.sources | join(', ') if stats.sources else '—' }}</div>
-      <div class="label">Борт (позывной)</div>
+    <div class="panel overview-square">
+      {{ charts.avg_temp_tile | safe }}
     </div>
     <div class="panel stat overview-square">
       <div class="value status-neutral" style="font-size:18px; padding-top:8px;">{{ stats.last_time }}</div>

@@ -117,6 +117,13 @@ main { padding: 14px 18px 40px; max-width: 1600px; margin: 0 auto; }
 .status-info  { color: var(--accent); }
 .status-neutral { color: var(--text); }
 
+/* Квадратные плитки обзора сеанса связи (сетка 3×2, сторона ограничена сверху) */
+.overview-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.overview-square { aspect-ratio: 1 / 1; min-height: 0; max-width: min(300px, 100%); justify-self: center; width: 100%; }
+.overview-grid .panel { display: flex; align-items: center; justify-content: center; }
+.overview-grid .stat { width: 100%; }
+.sparkline { display: block; width: 82%; height: 46px; margin: 8px auto 0; opacity: .9; }
+
 table.log { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 table.log th {
   text-align: left; color: var(--text-dim); font-weight: 600;

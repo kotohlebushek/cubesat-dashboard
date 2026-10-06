@@ -159,11 +159,19 @@ def build_timeseries(packets: list[dict]) -> dict[str, Any]:
     times = [p["_ts_ms"] for p in science]
 
     # Среднеарифметическая температура по всем 6 датчикам в каждом пакете — основной ряд.
-    avg_points = []
+    # Точки усредняются по минутам интервала наблюдения (не менее 10 точек на график),
+    # чтобы кривая оставалась читаемой при большой выборке пакетов.
+    bucket_seconds = max(60, ((times[-1] - times[0]) / 1000.0) // 10 + 60 if len(times) > 1 else 60)
+    buckets: dict[int, list[float]] = {}
     for packet in science:
         temps = packet.get("temperatures_c") or []
         if temps:
-            avg_points.append({"x": packet["_ts_ms"], "y": round(sum(temps) / len(temps), 1)})
+            key = int(packet["_ts_ms"] // 1000 // bucket_seconds)
+            buckets.setdefault(key, []).append(sum(temps) / len(temps))
+    avg_points = [
+        {"x": key * bucket_seconds * 1000, "y": round(sum(values) / len(values), 1)}
+        for key, values in sorted(buckets.items())
+    ]
     avg_series = {
         "name": "Средняя температура",
         "color": COLORS["green"],

@@ -1,2 +1,7 @@
+# Compiled/Binary files
 __pycache__/
-server.log
+*.pyc
+
+# Dependency directories
+venv/
+.venv/

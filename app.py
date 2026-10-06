@@ -89,17 +89,37 @@ def _fig_to_html(figure: "go.Figure", div_id: str) -> str:
 
     Контейнер всегда имеет стабильный div_id, а его содержимое (div + inline-скрипт
     Plotly.newPlot) завёрнуто в <template>. После любой замены фрагментов UI
-    (автообновление / выбор пакета) скрипт on-dashboard-refresh заново вставляет
+    (автообновление / выбор пакета) скрипт onDashboardRefresh заново вставляет
     содержимое шаблона в контейнер — графики перерисовываются и не «пропадают».
+    Для первоначальной загрузки страницы добавлен инлайновый вызов: он разворачивает
+    шаблон сразу при парсинге HTML (до объявления функции onDashboardRefresh,
+    которая определена в нижнем <script> документа). При последующих частичных
+    обновлениях UI графики разворачивает и перерисовывает onDashboardRefresh.
     """
     inner = figure.to_html(include_plotlyjs=False, full_html=False, div_id=div_id)
-    return f'<div id="{div_id}-holder" class="plot-holder"><template>{inner}</template></div>'
+    bootstrap = (
+        f'<script>(function(){{var h=document.getElementById("{div_id}-holder");'
+        "if(window.__plotsBooted&&window.onDashboardRefresh){window.onDashboardRefresh(h);}"
+        "else{var t=h.querySelector('template');if(t){h.innerHTML='';h.appendChild(t.content.cloneNode(true));}}})();</script>"
+    )
+    return f'<div id="{div_id}-holder" class="plot-holder"><template>{inner}</template>{bootstrap}</div>'
 
 
-def render_timeseries_html(series_list: list[dict], ytitle: str) -> str:
-    """Timeseries-панель (Grafana): линии по времени приёма + легенда с текущими значениями."""
+def render_timeseries_html(
+    series_list: list[dict],
+    ytitle: str,
+    only_names: set[str] | None = None,
+    value_suffix: str = "",
+) -> str:
+    """Timeseries-панель (Grafana): линии по времени приёма + легенда с текущими значениями.
+
+    only_names — если задано, в график попадают только ряды с такими именами
+    (например, лишь T1–T6 без средней, когда средняя выведена отдельной панелью).
+    """
     figure = go.Figure(layout=_base_layout())
     for series in series_list:
+        if only_names is not None and series["name"] not in only_names:
+            continue
         points = series["points"]
         if not points:
             continue
@@ -108,7 +128,7 @@ def render_timeseries_html(series_list: list[dict], ytitle: str) -> str:
             go.Scatter(
                 x=[p["x"] for p in points],
                 y=[p["y"] for p in points],
-                name=f'{series["name"]} &nbsp;<b>{last_value}</b>',
+                name=f'{series["name"]} &nbsp;<b>{last_value}{value_suffix}</b>',
                 mode="lines+markers",
                 line=dict(color=series["color"], width=2),
                 marker=dict(size=5, color=series["color"]),
@@ -182,10 +202,42 @@ def render_avg_temperature_html(timeseries: dict) -> str:
         )
     else:
         figure.add_annotation(text="Нет научных пакетов в выборке", showarrow=False, font=dict(color="#8d9aa4"))
-    figure.update_yaxes(title_text="Температура, °C", gridcolor=GRID_COLOR, zeroline=False)
+    figure.update_yaxes(title_text="Температура, °C", gridcolor=GRID_COLOR, zeroline=False, rangemode="tozero")
     figure.update_xaxes(title_text="Время приёма (UTC)", type="date", tickformat="%H:%M", gridcolor=GRID_COLOR)
     figure.update_layout(hovermode="x unified")
     return _fig_to_html(figure, "avg-temp")
+
+
+def render_avg_temperature_tile_html(timeseries: dict) -> str:
+    """Квадратная мини-плитка средней температуры для обзора сеанса: число + спарклайн."""
+    series = timeseries.get("avgTempSeries") or {}
+    points = series.get("points") or []
+    if not points:
+        return '<div class="stat"><div class="value status-neutral">—</div><div class="label">Средняя температура, °C</div></div>'
+    last_value = points[-1]["y"]
+    xs = [p["x"] for p in points]
+    ys = [p["y"] for p in points]
+    width, height = 200, 46
+    min_y, max_y = min(ys), max(ys)
+    span = (max_y - min_y) or 1.0
+    min_x, max_x = min(xs), max(xs)
+    xspan = (max_x - min_x) or 1.0
+    coords = " ".join(
+        f"{(x - min_x) / xspan * (width - 4) + 2:.1f},{height - 4 - (y - min_y) / span * (height - 8):.1f}"
+        for x, y in zip(xs, ys)
+    )
+    color = series.get("color", "#73bf69")
+    sparkline = (
+        f'<svg class="sparkline" viewBox="0 0 {width} {height}" preserveAspectRatio="none">'
+        f'<polyline points="{coords}" fill="none" stroke="{color}" stroke-width="2"/></svg>'
+    )
+    cls = "status-ok" if isinstance(last_value, (int, float)) and last_value >= 0 else "status-info"
+    return (
+        f'<div class="stat">'
+        f'<div class="value {cls}" style="font-size:26px;">{last_value}</div>'
+        f'<div class="label">Средняя температура, °C</div>'
+        f"{sparkline}</div>"
+    )
 
 
 def render_temperatures_html(timeseries: dict) -> str:
@@ -236,11 +288,15 @@ def dashboard_context(
     hexdump = build_hexdump(selected) if selected else None
 
     charts = {
-        "temps": render_timeseries_html(timeseries["tempSeries"], "Температура, °C"),
+        "temps": render_timeseries_html(
+            timeseries["tempSeries"], "Температура, °C",
+            only_names={"T1", "T2", "T3", "T4", "T5", "T6"}, value_suffix=" °C",
+        ),
         "drums": render_timeseries_html(timeseries["drumSeries"], "Пробы барабанов, отсчёты"),
         "images": render_bargauge_html(images),
         "engine_state": render_engine_state_html(stats),
         "avg_temp": render_avg_temperature_html(timeseries),
+        "avg_temp_tile": render_avg_temperature_tile_html(timeseries),
         "temps_overview": render_temperatures_html(timeseries),
     }
 

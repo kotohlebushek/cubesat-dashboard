@@ -36,7 +36,12 @@
   // выполняет скрипт заново и график появляется снова. Вызывается из setInterval и htmx:after-swap.
   function onDashboardRefresh(root) {
     root = root || document;
-    root.querySelectorAll('.plot-holder').forEach(function (holder) {
+    // Инлайновые bootstrap-скрипты графиков после первой загрузки должны
+    // использовать этот хелпер (а не разворачивать <template> вручную).
+    window.__plotsBooted = true;
+    var holders = root.classList && root.classList.contains('plot-holder')
+      ? [root] : Array.prototype.slice.call(root.querySelectorAll('.plot-holder'));
+    holders.forEach(function (holder) {
       var tpl = holder.querySelector('template');
       if (!tpl) return;
       holder.innerHTML = '';
