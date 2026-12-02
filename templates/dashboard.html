@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ru" data-bs-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OrbitLab Monitor</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/core@1.0.0-beta20/dist/css/tabler.min.css">
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+<style>.chart{height:300px}.hex span{font-family:monospace;padding:1px 3px;border-radius:4px;margin:1px;display:inline-block}#packets td,#packets th{white-space:nowrap}
+@keyframes pulse-red{0%,100%{opacity:1}50%{opacity:.35}}
+.pulse{animation:pulse-red 1s infinite}
+.heat-chart{height:300px}</style>
+</head>
+<body>
+<div class="page"><div class="page-wrapper">
+<header class="navbar navbar-expand-md d-print-none"><div class="container-xl">
+<h1 class="navbar-brand">OrbitLab Monitor</h1>
+<div class="ms-auto d-flex gap-2 align-items-center flex-wrap">
+<span class="badge bg-blue-lt">RS92S · кадров: <b id="kCount">–</b></span>
+<span class="badge bg-cyan-lt">Последний: <b id="kLast">–</b></span>
+<span class="badge" id="kEng">Состояние шагового двигателя: –</span>
+<label class="text-muted">Обновление <select id="ival" class="form-select form-select-sm d-inline-block w-auto">
+<option value="0">выкл</option><option value="3600" selected>1 ч</option><option value="7200">2 ч</option><option value="21600">6 ч</option><option value="43200">12 ч</option><option value="86400">24 ч</option>
+</select></label>
+</div></div></header>
+<div class="page-body"><div class="container-xl">
+<div class="row mb-2"><div class="col-12"><div class="card"><div class="card-body">
+<form id="ingest" class="d-flex gap-2">
+<input id="hex" class="form-control" placeholder="HEX телеметрического кадра">
+<button class="btn btn-primary">Принять кадр</button><span id="msg" class="text-muted"></span>
+</form></div></div></div></div>
+<div class="row row-cards">
+<div class="col-md-4"><div class="card"><div class="card-header"><h3 class="card-title">Температура полезной нагрузки</h3>
+<span class="ms-auto" id="kTempDelta"></span></div><div class="card-body"><div id="cGauge" class="chart"></div></div></div></div>
+<div class="col-md-4"><div class="card"><div class="card-header"><h3 class="card-title">Состояние шагового двигателя</h3></div><div class="card-body"><div id="cEngGauge" class="chart"></div></div></div></div>
+<div class="col-md-4"><div class="card"><div class="card-header"><h3 class="card-title">Температура полезной нагрузки по кадрам</h3></div><div class="card-body"><div id="cTemps" class="chart"></div></div></div></div>
+<div class="col-md-4"><div class="card"><div class="card-header"><h3 class="card-title">Барабан №1</h3>
+<ul class="nav nav-pills ms-auto" data-drum="1"><li class="nav-item"><a class="nav-link active py-1" data-tab="line" href="#">Динамика</a></li><li class="nav-item"><a class="nav-link py-1" data-tab="heat" href="#">Тепловая карта</a></li></ul></div>
+<div class="card-body"><div id="cD1" class="chart"></div><div id="hD1" class="heat-chart d-none"></div></div></div></div>
+<div class="col-md-4"><div class="card"><div class="card-header"><h3 class="card-title">Барабан №2</h3>
+<ul class="nav nav-pills ms-auto" data-drum="2"><li class="nav-item"><a class="nav-link active py-1" data-tab="line" href="#">Динамика</a></li><li class="nav-item"><a class="nav-link py-1" data-tab="heat" href="#">Тепловая карта</a></li></ul></div>
+<div class="card-body"><div id="cD2" class="chart"></div><div id="hD2" class="heat-chart d-none"></div></div></div></div>
+<div class="col-md-4"><div class="card"><div class="card-header"><h3 class="card-title">Барабан №3</h3>
+<ul class="nav nav-pills ms-auto" data-drum="3"><li class="nav-item"><a class="nav-link active py-1" data-tab="line" href="#">Динамика</a></li><li class="nav-item"><a class="nav-link py-1" data-tab="heat" href="#">Тепловая карта</a></li></ul></div>
+<div class="card-body"><div id="cD3" class="chart"></div><div id="hD3" class="heat-chart d-none"></div></div></div></div>
+<div class="col-md-8"><div class="card h-100"><div class="card-header"><h3 class="card-title">Состояние шагового двигателя по кадрам</h3></div><div class="card-body flex-grow-1 d-flex flex-column"><div class="row flex-grow-1">
+<div class="col-md-7 d-flex flex-column"><div id="cEng" class="flex-grow-1" style="min-height:260px"></div></div>
+<div class="col-md-5 d-flex flex-column"><div class="list-group list-group-flush overflow-auto flex-grow-1" id="englist" style="min-height:0"></div>
+<div class="d-flex justify-content-center mt-2"><ul class="pagination pagination-sm mb-0" id="engpager"></ul></div></div>
+</div></div></div></div>
+<div class="col-md-4"><div class="card h-100"><div class="card-header"><h3 class="card-title">Телеметрические кадры</h3><span class="badge bg-blue-lt ms-auto" id="kTotal"></span></div>
+<div class="list-group list-group-flush overflow-auto flex-grow-1" id="plist" style="min-height:0"></div>
+<div class="card-footer d-flex justify-content-center"><ul class="pagination pagination-sm mb-0" id="pager"></ul></div></div></div>
+</div></div></div>
+<div class="modal modal-lg" id="mPacket" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+<div class="modal-header"><h5 class="modal-title" id="mTitle">Телеметрический кадр</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+<div class="modal-body"><h4>Шестнадцатеричный код</h4><div class="hex" id="mHex"></div><div id="mLegend" class="d-flex gap-2 flex-wrap my-2"></div><h4>Полная расшифровка</h4><pre id="mDecoded" class="p-2 rounded" style="background:#0f141b;color:#e6edf3;border:1px solid #2a3542"></pre></div>
+</div></div></div>
+<script src="https://cdn.jsdelivr.net/npm/@tabler/core@1.0.0-beta20/dist/js/tabler.min.js"></script>
+<script src="/static/app.js"></script>
+</div></div>
+</body>
+</html>
