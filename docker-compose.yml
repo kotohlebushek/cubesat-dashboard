@@ -3,7 +3,7 @@ services:
     build: .
     container_name: cubesat-dashboard
     ports:
-      - "8000:8000"
+      - "80:8000"
     volumes:
       - ./telemetry.db:/app/telemetry.db
     restart: unless-stopped
